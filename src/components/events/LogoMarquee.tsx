@@ -1,7 +1,3 @@
-"use client"
-
-import { motion } from "framer-motion"
-
 import Image from "next/image"
 
 const IndianExpressLogo = () => (
@@ -35,8 +31,7 @@ const logos = [
 ]
 
 export function LogoMarquee() {
-  const speed = 40 // Control speed via this value
-
+  // Speed is set by the .animate-marquee-x duration (40s) in globals.css.
   return (
     <section className="py-12 md:py-16 bg-transparent overflow-hidden relative group">
       {/* Edge Gradients for Fading Effect */}
@@ -50,19 +45,9 @@ export function LogoMarquee() {
       </div>
 
       <div className="relative flex overflow-hidden">
-        <motion.div
-          className="flex whitespace-nowrap items-center gap-12 md:gap-24"
-          animate={{
-            x: ["0%", "-50%"],
-          }}
-          transition={{
-            x: {
-              repeat: Infinity,
-              repeatType: "loop",
-              duration: speed,
-              ease: "linear",
-            },
-          }}
+        {/* CSS animation (see .animate-marquee-x in globals.css) instead of a JS-driven loop */}
+        <div
+          className="flex whitespace-nowrap items-center gap-12 md:gap-24 animate-marquee-x"
           style={{ width: "fit-content" }}
         >
           {/* Duplicated list for seamless loop */}
@@ -76,7 +61,7 @@ export function LogoMarquee() {
               </div>
             </div>
           ))}
-        </motion.div>
+        </div>
       </div>
     </section>
   )

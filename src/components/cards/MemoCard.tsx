@@ -88,9 +88,6 @@ export function MemoCard({ post }: { post: Post }) {
                     </>
                 )}
 
-                {/* Noise texture overlay */}
-                <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.03] mix-blend-overlay pointer-events-none" />
-
                 {/* Tags overlaid on the poster image */}
                 <div className="absolute top-5 left-5 right-5 flex flex-wrap gap-2 z-20">
                     {tags.map(tag => (

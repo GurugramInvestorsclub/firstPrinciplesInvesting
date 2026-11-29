@@ -71,7 +71,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://cdn.sanity.io" crossOrigin="anonymous" />
+        {/* Most Sanity images go through /_next/image; only a few pages hit cdn.sanity.io directly,
+            so a cheap DNS lookup is enough (a full preconnect was flagged as unused). */}
+        <link rel="dns-prefetch" href="https://cdn.sanity.io" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${jetbrainsMono.variable} antialiased`}

@@ -1,5 +1,5 @@
 import createImageUrlBuilder from "@sanity/image-url"
-import { dataset, projectId } from "./sanity.client"
+import { dataset, projectId } from "./sanity.env"
 
 const imageBuilder = createImageUrlBuilder({
     projectId: projectId || "",

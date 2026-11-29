@@ -24,7 +24,6 @@ export function UpcomingEvents({ events }: UpcomingEventsProps) {
             {/* Premium background effects */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1200px] h-[600px] bg-gold/5 rounded-[100%] blur-[120px] opacity-50 pointer-events-none" />
             <div className="absolute bottom-0 right-0 w-[800px] h-[600px] bg-blue-900/10 rounded-full blur-[150px] opacity-30 pointer-events-none" />
-            <div className="absolute inset-0 bg-[url('/noise.png')] opacity-[0.015] mix-blend-overlay pointer-events-none" />
 
             <div className="container max-w-[1400px] px-4 md:px-8 mx-auto relative z-10 w-full overflow-hidden">
                 <motion.div 

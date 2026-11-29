@@ -130,6 +130,22 @@
     }
   }
 
+  /* Horizontal logo marquee: runs on the compositor (no JS per frame). */
+  .animate-marquee-x {
+    animation: marquee-x 40s linear infinite;
+    will-change: transform;
+  }
+
+  @keyframes marquee-x {
+    from {
+      transform: translateX(0);
+    }
+
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   .mask-gradient-vertical {
     mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
     -webkit-mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
