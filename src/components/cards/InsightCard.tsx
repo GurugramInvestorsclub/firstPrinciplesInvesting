@@ -25,6 +25,7 @@ export function InsightCard({ post, showSubscriberBadge, hasSubscriptionAccess, 
                         src={urlForImage(post.mainImage).width(800).height(450).fit("crop").url()}
                         alt={post.title}
                         fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className={`object-cover transition-all duration-500 ${
                             isSubscriber
                                 ? "blur-[14px] scale-110 brightness-[0.8] select-none"

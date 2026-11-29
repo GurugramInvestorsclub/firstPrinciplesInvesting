@@ -825,7 +825,52 @@ export async function autoExpirePastManualSubscriptions(userId?: string): Promis
   }
 }
 
+// Per-instance memo so repeated page views don't re-run the same sync queries.
+// Only "quiet" results (user had no CREATED subscription awaiting healing) are
+// memoised; any user with a pending checkout is always synced, exactly as before.
+// Access decisions themselves still compare end dates against "now" on every call.
+const AUTO_SYNC_QUIET_TTL_MS = 60 * 1000
+const AUTO_SYNC_MEMO_MAX_ENTRIES = 5000
+const autoSyncQuietUntil = new Map<string, number>()
+const autoSyncInFlight = new Map<string, Promise<void>>()
+
 export async function autoSyncCreatedSubscriptionForUser(userId: string): Promise<void> {
+  const quietUntil = autoSyncQuietUntil.get(userId)
+  if (quietUntil && quietUntil > Date.now()) {
+    return
+  }
+
+  const existing = autoSyncInFlight.get(userId)
+  if (existing) {
+    return existing
+  }
+
+  const run = runAutoSyncForUser(userId)
+    .then((quiet) => {
+      if (quiet) {
+        if (autoSyncQuietUntil.size >= AUTO_SYNC_MEMO_MAX_ENTRIES) {
+          autoSyncQuietUntil.clear()
+        }
+        autoSyncQuietUntil.set(userId, Date.now() + AUTO_SYNC_QUIET_TTL_MS)
+      } else {
+        autoSyncQuietUntil.delete(userId)
+      }
+    })
+    .finally(() => {
+      autoSyncInFlight.delete(userId)
+    })
+
+  autoSyncInFlight.set(userId, run)
+  return run
+}
+
+/** Clears the memo for a user, e.g. after a checkout or subscription change. */
+export function invalidateAutoSyncMemo(userId: string): void {
+  autoSyncQuietUntil.delete(userId)
+}
+
+/** Returns true when there was nothing to heal (safe to skip for a short while). */
+async function runAutoSyncForUser(userId: string): Promise<boolean> {
   try {
     await autoExpirePastManualSubscriptions(userId)
     const subscription = await prisma.insightsSubscription.findFirst({
@@ -849,7 +894,7 @@ export async function autoSyncCreatedSubscriptionForUser(userId: string): Promis
     })
 
     if (!subscription || !subscription.razorpaySubscriptionId) {
-      return
+      return true
     }
 
     // If the local subscription is older than the stale threshold, expire it locally
@@ -878,13 +923,13 @@ export async function autoSyncCreatedSubscriptionForUser(userId: string): Promis
         maxWait: 15000,
         timeout: 30000,
       })
-      return
+      return false
     }
 
     const client = getRazorpayClientOrThrow()
     const providerSubscription = await client.subscriptions.fetch(subscription.razorpaySubscriptionId)
     if (!providerSubscription) {
-      return
+      return false
     }
 
     const providerEntity = normalizeProviderSubscriptionEntity(providerSubscription)
@@ -1024,8 +1069,10 @@ export async function autoSyncCreatedSubscriptionForUser(userId: string): Promis
         }
       }
     }
+    return false
   } catch (error) {
     console.error("Error during autoSyncCreatedSubscriptionForUser:", error)
+    return false
   }
 }
 
@@ -1846,6 +1893,8 @@ export async function createInsightsSubscription(params: {
   couponCode?: string | null
 }): Promise<CreateInsightsSubscriptionResult> {
   ensureCheckoutConfigured()
+  // A new checkout means the next page view must run the full sync again.
+  invalidateAutoSyncMemo(params.userId)
 
   const plan = getPlanEntry(params.plan)
   const testOffer = getInsightsSubscriptionTestOffer({
@@ -2176,6 +2225,8 @@ export async function createInsightsSubscription(params: {
       timeout: 30000,
     }
   )
+
+  invalidateAutoSyncMemo(params.userId)
 
   return {
     membership: serializeMembership(updated),

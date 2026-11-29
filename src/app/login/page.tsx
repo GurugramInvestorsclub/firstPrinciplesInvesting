@@ -114,7 +114,7 @@ function LoginContent() {
                             <Image
                                 src="/logo.png"
                                 alt="Logo"
-                                fill
+                                fill sizes="64px"
                                 className="object-contain"
                             />
                         </Link>

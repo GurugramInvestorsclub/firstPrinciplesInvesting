@@ -13,7 +13,7 @@ export function Footer() {
                                     <Image
                                         src="/logo.png"
                                         alt="FPI Logo"
-                                        fill
+                                        fill sizes="32px"
                                         className="object-contain"
                                     />
                                 </div>

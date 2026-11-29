@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Cormorant_Garamond, JetBrains_Mono } from "next/font/google";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
@@ -33,6 +34,8 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "700"],
   display: "swap",
+  // Only the Super 30 landing uses this font; don't preload it on every page.
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -69,7 +72,6 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://cdn.sanity.io" crossOrigin="anonymous" />
-        <script src="https://t.contentsquare.net/uxa/20a3622711501.js" defer></script>
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${jetbrainsMono.variable} antialiased`}
@@ -88,6 +90,12 @@ export default function RootLayout({
         </ThemeProvider>
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID || ""} />
         <GoogleTagManager gtmId={process.env.NEXT_PUBLIC_GTM_ID || ""} />
+        {/* Session-recording script: loaded after the page is idle so it never competes with first paint. */}
+        <Script
+          id="contentsquare"
+          src="https://t.contentsquare.net/uxa/20a3622711501.js"
+          strategy="lazyOnload"
+        />
       </body>
     </html>
   );

@@ -93,7 +93,7 @@ export function Navbar() {
                         <Image
                             src="/logo.png"
                             alt="First Principles Investing Logo"
-                            fill
+                            fill sizes="40px"
                             className="object-contain"
                             priority
                         />

@@ -9,7 +9,9 @@ export function ThemeProvider({
     ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
     return (
-        <SessionProvider>
+        // Don't re-fetch /api/auth/session every time the tab regains focus.
+        // Sign-in/out still update immediately; server pages check auth on their own.
+        <SessionProvider refetchOnWindowFocus={false}>
             <NextThemesProvider {...props}>{children}</NextThemesProvider>
         </SessionProvider>
     )

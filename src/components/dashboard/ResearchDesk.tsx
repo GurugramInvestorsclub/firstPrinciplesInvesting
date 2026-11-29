@@ -135,7 +135,7 @@ export function ResearchDesk({
                                 <Image
                                     src="/logo.png"
                                     alt="First Principles Investing Logo"
-                                    fill
+                                    fill sizes="28px"
                                     className="object-contain"
                                     priority
                                 />
@@ -228,7 +228,7 @@ export function ResearchDesk({
                 <header className="sticky top-0 z-20 flex items-center justify-between px-5 py-3 bg-bg-deep/95 backdrop-blur-xl border-b border-white/5 select-none lg:hidden w-full">
                     <Link href="/" className="font-bold tracking-tight text-neutral-300 hover:text-white flex items-center gap-2">
                         <div className="relative w-6 h-6">
-                            <Image src="/logo.png" alt="Logo" fill className="object-contain" />
+                            <Image src="/logo.png" alt="Logo" fill sizes="24px" className="object-contain" />
                         </div>
                         <span className="text-xs font-mono uppercase font-bold">First Principles <span className="text-gold">Investing</span></span>
                     </Link>
