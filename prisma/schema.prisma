@@ -54,6 +54,7 @@ model User {
   super30Access         Super30UserAccess?
   secondaryEmails       UserSecondaryEmail[]
   articleRatings        ArticleRating[]
+  sampleLinks           SampleLink[]
 }
 
 model Account {
@@ -521,6 +522,68 @@ model WeeklyReport {
   @@index([reportType, startDate, endDate])
   @@index([year, weekNumber])
   @@map("weekly_reports")
+}
+
+model SampleLink {
+  id                  String         @id @default(cuid())
+  tokenHash           String         @unique @map("token_hash")
+  postSlug            String         @map("post_slug")
+  postTitle           String         @map("post_title")
+  campaign            String
+  channel             String?
+  kind                SampleLinkKind
+  restrictToAbandoned Boolean        @default(false) @map("restrict_to_abandoned")
+  invitedEmail        String?        @map("invited_email")
+  invitedName         String?        @map("invited_name")
+  invitedPhone        String?        @map("invited_phone")
+  invitedUserId       String?        @map("invited_user_id")
+  source              String?
+  expiresAt           DateTime       @map("expires_at")
+  accessHours         Int            @default(72) @map("access_hours")
+  maxUnlocks          Int            @default(1) @map("max_unlocks")
+  unlockCount         Int            @default(0) @map("unlock_count")
+  openCount           Int            @default(0) @map("open_count")
+  firstOpenedAt       DateTime?      @map("first_opened_at")
+  pausedAt            DateTime?      @map("paused_at")
+  revokedAt           DateTime?      @map("revoked_at")
+  createdBy           String?        @map("created_by")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  invitedUser         User?          @relation(fields: [invitedUserId], references: [id], onDelete: SetNull)
+  unlocks             SampleUnlock[]
+
+  @@index([campaign])
+  @@index([postSlug])
+  @@index([invitedEmail])
+  @@map("sample_links")
+}
+
+model SampleUnlock {
+  id              String     @id @default(cuid())
+  linkId          String     @map("link_id")
+  postSlug        String     @map("post_slug")
+  email           String
+  phone           String
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  consentAt       DateTime   @map("consent_at")
+  consentText     String     @map("consent_text")
+  ipHash          String     @map("ip_hash")
+  userAgentHash   String?    @map("user_agent_hash")
+  unlockedAt      DateTime   @default(now()) @map("unlocked_at")
+  accessExpiresAt DateTime   @map("access_expires_at")
+  link            SampleLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, email])
+  @@index([email])
+  @@index([phone])
+  @@index([postSlug, unlockedAt])
+  @@map("sample_unlocks")
+}
+
+enum SampleLinkKind {
+  PERSONAL @map("personal")
+  CAMPAIGN @map("campaign")
+
+  @@map("sample_link_kind")
 }
 
 

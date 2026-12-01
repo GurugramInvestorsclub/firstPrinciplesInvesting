@@ -3,5 +3,6 @@ Allow: /
 Disallow: /api/
 Disallow: /admin/
 Disallow: /dashboard/
+Disallow: /read/
 
 Sitemap: https://www.firstprinciplesinvesting.in/sitemap.xml

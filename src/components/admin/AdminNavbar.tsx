@@ -15,6 +15,7 @@ const NAV_LINKS = [
   { href: "/admin/questions", label: "Questions" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/super30-codes", label: "Super 30 Codes" },
+  { href: "/admin/sample-links", label: "Sample Links" },
 ]
 
 export default function AdminNavbar() {

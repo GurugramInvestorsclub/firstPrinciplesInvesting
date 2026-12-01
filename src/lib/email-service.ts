@@ -1217,5 +1217,99 @@ export async function sendLeadMagnetDeliveryEmail(params: SendLeadMagnetDelivery
   }
 }
 
+/**
+ * Sends a 6-digit verification code for Sample Article Access.
+ */
+export async function sendSampleAccessCodeEmail(params: {
+  toEmail: string
+  postTitle: string
+  code: string
+}): Promise<boolean> {
+  const brevoApiKey = process.env.BREVO_API_KEY
+  const emailFrom = process.env.EMAIL_FROM || "support@firstprinciplesresearch.in"
+  const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "https://www.firstprinciplesinvesting.in").replace(/\/$/, "")
+
+  if (!brevoApiKey) {
+    console.error("BREVO_API_KEY is not configured. Sample access code email skipped.")
+    return false
+  }
+
+  try {
+    const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Article Preview Code</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0E0E11; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #F0EDE8;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0E0E11; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 560px; background-color: #16161B; border: 1px solid rgba(245, 184, 0, 0.25); border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td style="padding: 28px 32px 20px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <p style="margin: 0; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #F5B800; font-weight: 700;">First Principles Investing</p>
+              <h1 style="margin: 8px 0 0; font-size: 20px; color: #FFFFFF; font-weight: 700;">Your Research Preview Code</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 28px 32px;">
+              <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #D4D4D8;">
+                Use the verification code below to unlock your temporary preview of <strong style="color: #FFFFFF;">${params.postTitle}</strong>:
+              </p>
+              <div style="margin: 24px 0; padding: 18px 24px; background-color: #0E0E11; border: 1px solid rgba(245, 184, 0, 0.4); border-radius: 12px; text-align: center;">
+                <span style="font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #F5B800;">${params.code}</span>
+              </div>
+              <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #A1A1AA;">
+                This code expires in <strong>10 minutes</strong>. If you did not request this preview, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 18px 32px; background-color: #111115; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; color: #71717A;">
+              First Principles Investing &bull; <a href="${siteUrl}" style="color: #F5B800; text-decoration: none;">firstprinciplesinvesting.in</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": brevoApiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: {
+          name: "First Principles Investing",
+          email: emailFrom,
+        },
+        to: [{ email: params.toEmail.trim().toLowerCase() }],
+        subject: `${params.code} is your preview code | First Principles Investing`,
+        htmlContent,
+        tags: ["sample-access-otp"],
+      }),
+    })
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.error(`Brevo SMTP API failed for Sample OTP (${response.status}): ${errorText}`)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error("Error executing sendSampleAccessCodeEmail:", error)
+    return false
+  }
+}
+
 
 

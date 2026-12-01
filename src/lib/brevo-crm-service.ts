@@ -735,3 +735,95 @@ export async function syncAllLeadMagnetSubmissionsToBrevo(options?: {
   }
 }
 
+/**
+ * Add or update a sample-article reader in the dedicated Brevo Sample Readers list.
+ * Safe and non-blocking: logs errors and retries without SMS if Brevo reports duplicate phone.
+ */
+export async function addSampleReaderToBrevoList(params: {
+  email: string
+  phone?: string | null
+  name?: string | null
+  campaign: string
+  postSlug: string
+  unlockedAt?: Date | string | null
+}): Promise<boolean> {
+  const apiKey = getBrevoApiKey()
+  const listIdRaw = process.env.BREVO_SAMPLE_READERS_LIST_ID?.trim()
+  const targetListId = listIdRaw ? parseInt(listIdRaw, 10) : NaN
+
+  if (!apiKey || isNaN(targetListId) || targetListId <= 0) {
+    return false
+  }
+
+  const normalizedEmail = params.email.trim().toLowerCase()
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    return false
+  }
+
+  const unlockedDate = params.unlockedAt ? new Date(params.unlockedAt) : new Date()
+  const dateStr = !isNaN(unlockedDate.getTime())
+    ? unlockedDate.toISOString().split("T")[0]
+    : new Date().toISOString().split("T")[0]
+
+  const baseAttributes: Record<string, string | number | boolean> = {
+    SAMPLE_CAMPAIGN: params.campaign,
+    SAMPLE_SLUG: params.postSlug,
+    SAMPLE_UNLOCKED_AT: dateStr,
+  }
+
+  const { firstName, lastName } = splitName(params.name)
+  if (firstName) baseAttributes.FIRSTNAME = firstName
+  if (lastName) baseAttributes.LASTNAME = lastName
+
+  const withPhoneAttributes = params.phone
+    ? { ...baseAttributes, SMS: params.phone }
+    : baseAttributes
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/contacts", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        email: normalizedEmail,
+        attributes: withPhoneAttributes,
+        listIds: [targetListId],
+        updateEnabled: true,
+      }),
+    })
+
+    if (res.ok || res.status === 204 || res.status === 201) {
+      return true
+    }
+
+    const errBody = await res.text()
+    // Retry without SMS if another Brevo contact already owns that phone number
+    if (params.phone && errBody.includes("duplicate_parameter")) {
+      const retryRes = await fetch("https://api.brevo.com/v3/contacts", {
+        method: "POST",
+        headers: {
+          "api-key": apiKey,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          attributes: baseAttributes,
+          listIds: [targetListId],
+          updateEnabled: true,
+        }),
+      })
+      return retryRes.ok || retryRes.status === 204 || retryRes.status === 201
+    }
+
+    console.warn(`Brevo sample reader sync failed (${res.status}): ${errBody}`)
+    return false
+  } catch (err) {
+    console.warn("Error in addSampleReaderToBrevoList:", err)
+    return false
+  }
+}
+
