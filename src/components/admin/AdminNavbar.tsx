@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { href: "/admin/posts", label: "Posts" },
   { href: "/admin/registrations", label: "Registrations" },
   { href: "/admin/leads", label: "Leads" },
+  { href: "/admin/gift-leads", label: "Gift Leads" },
   { href: "/admin/coupons", label: "Coupons" },
   { href: "/admin/subscriptions", label: "Subscriptions" },
   { href: "/admin/analytics", label: "Analytics" },

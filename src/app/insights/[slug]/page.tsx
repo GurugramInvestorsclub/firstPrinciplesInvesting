@@ -27,6 +27,14 @@ import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { AdminPreviewToolbar } from "@/components/insights/AdminPreviewToolbar"
 import { ArticleUpdatesBlock } from "@/components/insights/ArticleUpdatesBlock"
 import { ArticleDisclaimer } from "@/components/insights/ArticleDisclaimer"
+import { GiftArticleUnlockCard } from "@/components/insights/GiftArticleUnlockCard"
+import { cookies } from "next/headers"
+import {
+    GIFT_ACCESS_COOKIE_NAME,
+    getGiftTokenPreview,
+    getUserGiftEligibility,
+    verifyGiftAccessCookieForSlug,
+} from "@/lib/article-gift-service"
 
 export const dynamic = "force-dynamic"
 
@@ -34,10 +42,17 @@ interface Props {
     params: Promise<{
         slug: string
     }>
+    searchParams: Promise<{
+        gift?: string
+    }>
 }
 
-export default async function InsightPage({ params }: Props) {
+export default async function InsightPage({ params, searchParams }: Props) {
     const { slug } = await params
+    const resolvedSearchParams = await searchParams
+    const giftToken = typeof resolvedSearchParams?.gift === "string" ? resolvedSearchParams.gift.trim() : ""
+    const cookieStore = await cookies()
+    const giftCookieValue = cookieStore.get(GIFT_ACCESS_COOKIE_NAME)?.value
     const subscriptionUi = getInsightsSubscriptionUiState()
     const paywallReady =
         subscriptionUi.enabled && subscriptionUi.checkoutReady && subscriptionUi.webhookReady
@@ -77,7 +92,30 @@ export default async function InsightPage({ params }: Props) {
     }
 
     const isSubscriberOnly = post.access === "subscriber"
-    const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess
+
+    let hasGiftAccess = false
+    let giftCreatorFirstName: string | undefined
+    let giftPreview: Awaited<ReturnType<typeof getGiftTokenPreview>> | null = null
+    let canGiftArticle = false
+
+    if (isSubscriberOnly && !hasSubscriptionAccess) {
+        if (giftCookieValue) {
+            const cookieResult = await verifyGiftAccessCookieForSlug(giftCookieValue, slug)
+            if (cookieResult.granted) {
+                hasGiftAccess = true
+                giftCreatorFirstName = cookieResult.creatorFirstName
+            }
+        }
+
+        if (!hasGiftAccess && giftToken) {
+            giftPreview = await getGiftTokenPreview(giftToken, slug)
+        }
+    } else if (isSubscriberOnly && hasSubscriptionAccess && session?.user?.id) {
+        const eligibility = await getUserGiftEligibility(session.user.id)
+        canGiftArticle = eligibility.eligible
+    }
+
+    const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess && !hasGiftAccess
     const previewBody = getPreviewBlocks(post)
     const callbackUrl = `/insights/${slug}`
 
@@ -137,6 +175,17 @@ export default async function InsightPage({ params }: Props) {
                         {/* Article Updates Block */}
                         <ArticleUpdatesBlock updates={post.updates} />
 
+                        {hasGiftAccess && (
+                            <div className="my-5 rounded-2xl border border-[#F5B800]/30 bg-[#F5B800]/10 px-4 py-3 text-xs sm:text-sm text-amber-100 flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    🎁 You are reading a gifted insight shared by <strong>{giftCreatorFirstName || "a member"}</strong>.
+                                </span>
+                                <Link href="/membership" className="font-semibold text-[#F5B800] hover:underline">
+                                    Get full archive access &rarr;
+                                </Link>
+                            </div>
+                        )}
+
                         {/* Mobile / Tablet Collapsible Table of Contents */}
                         {headings.length > 1 && (
                             <div className="min-[1320px]:hidden">
@@ -165,7 +214,21 @@ export default async function InsightPage({ params }: Props) {
                         )}
 
                         {shouldLockContent ? (
-                            <section className="mt-10 rounded-3xl border border-gold/20 bg-[radial-gradient(circle_at_top_right,rgba(245,184,0,0.12),transparent_45%),rgba(255,255,255,0.03)] p-6 md:p-8">
+                            <div className="mt-10">
+                                {giftToken && giftPreview && (
+                                    <GiftArticleUnlockCard
+                                        slug={slug}
+                                        token={giftToken}
+                                        valid={giftPreview.valid}
+                                        reason={giftPreview.reason}
+                                        creatorFirstName={giftPreview.creatorFirstName}
+                                        slotsRemaining={giftPreview.slotsRemaining}
+                                        maxRedemptions={giftPreview.maxRedemptions}
+                                        defaultEmail={session?.user?.email}
+                                        defaultName={session?.user?.name}
+                                    />
+                                )}
+                                <section className="rounded-3xl border border-gold/20 bg-[radial-gradient(circle_at_top_right,rgba(245,184,0,0.12),transparent_45%),rgba(255,255,255,0.03)] p-6 md:p-8">
                                 <div className="space-y-3">
                                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold/80">
                                         Subscriber Insight
@@ -208,6 +271,7 @@ export default async function InsightPage({ params }: Props) {
                                     )}
                                 </div>
                             </section>
+                            </div>
                         ) : null}
 
                         {/* Bottom Disclaimer Section */}
@@ -227,7 +291,7 @@ export default async function InsightPage({ params }: Props) {
                             currentUserId={session?.user?.id}
                         />
                     </article>
-                <ShareButton title={post.title} text={post.excerpt || ""} />
+                <ShareButton title={post.title} text={post.excerpt || ""} slug={slug} canGift={canGiftArticle} />
             </main>
             <Footer />
         </ArticleThemeWrapper>

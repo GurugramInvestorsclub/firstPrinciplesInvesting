@@ -55,6 +55,7 @@ model User {
   secondaryEmails       UserSecondaryEmail[]
   articleRatings        ArticleRating[]
   sampleLinks           SampleLink[]
+  articleGiftLinks      ArticleGiftLink[]
 }
 
 model Account {
@@ -584,6 +585,54 @@ enum SampleLinkKind {
   CAMPAIGN @map("campaign")
 
   @@map("sample_link_kind")
+}
+
+model ArticleGiftLink {
+  id              String                  @id @default(cuid())
+  token           String                  @unique
+  postSlug        String                  @map("post_slug")
+  postTitle       String                  @map("post_title")
+  creatorUserId   String                  @map("creator_user_id")
+  planKey         InsightsPlanKey         @map("plan_key")
+  monthKey        String                  @map("month_key") // e.g. "2026-12" in Asia/Kolkata
+  maxRedemptions  Int                     @default(3) @map("max_redemptions")
+  redemptionCount Int                     @default(0) @map("redemption_count")
+  expiresAt       DateTime                @map("expires_at")
+  isRevoked       Boolean                 @default(false) @map("is_revoked")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+  creator         User                    @relation(fields: [creatorUserId], references: [id], onDelete: Cascade)
+  redemptions     ArticleGiftRedemption[]
+
+  @@unique([creatorUserId, postSlug])
+  @@index([creatorUserId, monthKey])
+  @@index([postSlug])
+  @@map("article_gift_links")
+}
+
+model ArticleGiftRedemption {
+  id             String          @id @default(cuid())
+  giftLinkId     String          @map("gift_link_id")
+  postSlug       String          @map("post_slug")
+  recipientEmail String          @map("recipient_email")
+  recipientName  String?         @map("recipient_name")
+  ipHash         String?         @map("ip_hash")
+  userAgentHash  String?         @map("user_agent_hash")
+  redeemedAt     DateTime        @default(now()) @map("redeemed_at")
+  giftLink       ArticleGiftLink @relation(fields: [giftLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([giftLinkId, recipientEmail])
+  @@index([recipientEmail])
+  @@index([postSlug, redeemedAt])
+  @@map("article_gift_redemptions")
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
 }
 
 
