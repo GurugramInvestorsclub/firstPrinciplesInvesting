@@ -32,6 +32,12 @@ import PostHogAnalyticsDashboard from "@/components/admin/PostHogAnalyticsDashbo
 interface ReconciliationData {
   monthKey: string
   monthLabel: string
+  charges?: {
+    totalCharges: number
+    baseFee: number
+    gstTax: number
+    effectiveRatePct: number
+  }
   reconciliation: {
     isReconciled: boolean
     matchPercentage: number
@@ -64,6 +70,9 @@ interface ReconciliationData {
   livePayments: Array<{
     id: string
     amount: number
+    fee?: number
+    baseFee?: number
+    tax?: number
     currency: string
     status: string
     method: string
@@ -203,6 +212,78 @@ export default function AdminAnalyticsPage() {
   const [reconcileSearch, setReconcileSearch] = useState("")
   const [reconcileCategoryFilter, setReconcileCategoryFilter] = useState<"all" | "subscription" | "webinar" | "other">("all")
 
+  // Monthly Razorpay Charges Cache (keyed by YYYY-MM)
+  const [monthlyChargesMap, setMonthlyChargesMap] = useState<
+    Record<
+      string,
+      {
+        totalCharges: number
+        baseFee: number
+        gstTax: number
+        effectiveRatePct: number
+        loading?: boolean
+        error?: string
+      }
+    >
+  >({})
+  const [fetchingAllCharges, setFetchingAllCharges] = useState(false)
+
+  const fetchMonthCharges = async (monthKey: string) => {
+    setMonthlyChargesMap((prev) => ({
+      ...prev,
+      [monthKey]: {
+        ...(prev[monthKey] || { totalCharges: 0, baseFee: 0, gstTax: 0, effectiveRatePct: 0 }),
+        loading: true,
+        error: undefined,
+      },
+    }))
+    try {
+      const res = await fetch(`/api/admin/analytics/reconcile-razorpay?month=${monthKey}`)
+      const json = await res.json()
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to fetch charges")
+      }
+      if (json.data?.charges) {
+        setMonthlyChargesMap((prev) => ({
+          ...prev,
+          [monthKey]: {
+            ...json.data.charges,
+            loading: false,
+          },
+        }))
+      }
+    } catch (err) {
+      setMonthlyChargesMap((prev) => ({
+        ...prev,
+        [monthKey]: {
+          ...(prev[monthKey] || { totalCharges: 0, baseFee: 0, gstTax: 0, effectiveRatePct: 0 }),
+          loading: false,
+          error: err instanceof Error ? err.message : "Error",
+        },
+      }))
+    }
+  }
+
+  const handleFetchAllCharges = async () => {
+    const months = data?.monthlySales || []
+    if (months.length === 0 || fetchingAllCharges) return
+    setFetchingAllCharges(true)
+    try {
+      for (const m of months) {
+        if (m.totalSales <= 0) {
+          setMonthlyChargesMap((prev) => ({
+            ...prev,
+            [m.monthKey]: { totalCharges: 0, baseFee: 0, gstTax: 0, effectiveRatePct: 0, loading: false },
+          }))
+          continue
+        }
+        await fetchMonthCharges(m.monthKey)
+      }
+    } finally {
+      setFetchingAllCharges(false)
+    }
+  }
+
   const handleOpenReconcile = async (monthKeyToVerify?: string) => {
     const target = monthKeyToVerify || salesBreakdownMonth || (data?.monthlySales?.[0]?.monthKey ?? "")
     if (!target) return
@@ -218,6 +299,15 @@ export default function AdminAnalyticsPage() {
         throw new Error(json.error || "Failed to fetch Razorpay reconciliation data")
       }
       setReconcileData(json.data)
+      if (json.data?.charges) {
+        setMonthlyChargesMap((prev) => ({
+          ...prev,
+          [target]: {
+            ...json.data.charges,
+            loading: false,
+          },
+        }))
+      }
     } catch (err) {
       setReconcileError(err instanceof Error ? err.message : "Error connecting to Razorpay")
     } finally {
@@ -980,9 +1070,32 @@ export default function AdminAnalyticsPage() {
             {/* Monthly Sales History Table */}
             {showSalesHistoryTable && (
               <div style={{ borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)", overflow: "hidden", background: "rgba(255,255,255,0.02)" }}>
-                <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                   <span style={{ fontSize: "13px", fontWeight: 600, color: "#fff" }}>All Historical Monthly Sales</span>
-                  <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>{monthlySalesList.length} months recorded</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <button
+                      onClick={handleFetchAllCharges}
+                      disabled={fetchingAllCharges}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "5px 12px",
+                        borderRadius: "6px",
+                        background: "rgba(245, 184, 0, 0.12)",
+                        color: "var(--gold)",
+                        border: "1px solid rgba(245, 184, 0, 0.3)",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        cursor: fetchingAllCharges ? "not-allowed" : "pointer",
+                        opacity: fetchingAllCharges ? 0.6 : 1,
+                      }}
+                    >
+                      <RefreshCw className={fetchingAllCharges ? "animate-spin" : ""} style={{ width: "12px", height: "12px" }} />
+                      {fetchingAllCharges ? "Fetching Charges..." : "Fetch All Charges"}
+                    </button>
+                    <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>{monthlySalesList.length} months recorded</span>
+                  </div>
                 </div>
 
                 <div style={{ overflowX: "auto" }}>
@@ -995,12 +1108,14 @@ export default function AdminAnalyticsPage() {
                         <th style={tableCellStyle}>Webinar Sales</th>
                         <th style={tableCellStyle}>Split (Subs / Webinars)</th>
                         <th style={tableCellStyle}>MoM Growth</th>
+                        <th style={tableCellStyle}>Razorpay Charges</th>
                         <th style={{ ...tableCellStyle, textAlign: "right" }}>Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {monthlySalesList.map((m) => {
                         const isSelected = m.monthKey === activeSalesMonth
+                        const chargeEntry = monthlyChargesMap[m.monthKey]
                         return (
                           <tr
                             key={m.monthKey}
@@ -1067,6 +1182,57 @@ export default function AdminAnalyticsPage() {
                                 </span>
                               ) : (
                                 <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "11px" }}>-</span>
+                              )}
+                            </td>
+                            <td style={tableCellStyle}>
+                              {chargeEntry?.loading ? (
+                                <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                  <RefreshCw className="animate-spin" style={{ width: "11px", height: "11px" }} />
+                                  Fetching...
+                                </span>
+                              ) : chargeEntry?.error ? (
+                                <button
+                                  onClick={() => fetchMonthCharges(m.monthKey)}
+                                  style={{
+                                    padding: "3px 8px",
+                                    borderRadius: "5px",
+                                    background: "rgba(239, 68, 68, 0.12)",
+                                    color: "#ef4444",
+                                    border: "1px solid rgba(239, 68, 68, 0.3)",
+                                    fontSize: "11px",
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Retry
+                                </button>
+                              ) : chargeEntry ? (
+                                <div>
+                                  <div style={{ color: "#fbbf24", fontWeight: 600 }}>
+                                    {formatCurrency(Math.round(chargeEntry.totalCharges))}
+                                  </div>
+                                  <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.45)" }}>
+                                    {chargeEntry.effectiveRatePct}% (Fee {formatCurrency(Math.round(chargeEntry.baseFee))} + GST {formatCurrency(Math.round(chargeEntry.gstTax))})
+                                  </div>
+                                </div>
+                              ) : m.totalSales === 0 ? (
+                                <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "12px" }}>₹0</span>
+                              ) : (
+                                <button
+                                  onClick={() => fetchMonthCharges(m.monthKey)}
+                                  style={{
+                                    padding: "4px 10px",
+                                    borderRadius: "6px",
+                                    background: "rgba(245, 184, 0, 0.1)",
+                                    color: "var(--gold)",
+                                    border: "1px solid rgba(245, 184, 0, 0.25)",
+                                    fontSize: "11px",
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Fetch
+                                </button>
                               )}
                             </td>
                             <td style={{ ...tableCellStyle, textAlign: "right" }}>
@@ -1826,6 +1992,28 @@ export default function AdminAnalyticsPage() {
                         Difference: {formatCurrency(Math.abs(reconcileData.reconciliation.differenceAmount))}
                       </div>
                     </div>
+
+                    {/* Razorpay Charges */}
+                    {reconcileData.charges && (
+                      <div
+                        style={{
+                          background: "rgba(245, 184, 0, 0.08)",
+                          border: "1px solid rgba(245, 184, 0, 0.25)",
+                          borderRadius: "10px",
+                          padding: "16px",
+                        }}
+                      >
+                        <div style={{ fontSize: "12px", color: "var(--gold)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "8px" }}>
+                          Razorpay Charges ({reconcileData.charges.effectiveRatePct}%)
+                        </div>
+                        <div style={{ fontSize: "24px", fontWeight: 800, color: "#fbbf24" }}>
+                          {formatCurrency(Math.round(reconcileData.charges.totalCharges))}
+                        </div>
+                        <div style={{ fontSize: "12px", color: "rgba(255, 255, 255, 0.5)", marginTop: "4px" }}>
+                          Base {formatCurrency(Math.round(reconcileData.charges.baseFee))} + GST {formatCurrency(Math.round(reconcileData.charges.gstTax))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Channel Breakdown Comparison Table */}

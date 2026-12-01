@@ -62,6 +62,8 @@ export async function GET(request: NextRequest) {
         const allRzpPayments: Array<{
             id: string
             amount: number
+            fee?: number | null
+            tax?: number | null
             currency: string
             status: string
             method?: string
@@ -99,6 +101,9 @@ export async function GET(request: NextRequest) {
         const capturedPayments = allRzpPayments.filter((p) => p.status === "captured")
 
         let rzpTotal = 0
+        let rzpTotalFeePaise = 0
+        let rzpTotalTaxPaise = 0
+        let rzpTotalBaseFeePaise = 0
         let rzpSubscriptionTotal = 0
         let rzpSubscriptionCount = 0
         let rzpWebinarTotal = 0
@@ -109,6 +114,14 @@ export async function GET(request: NextRequest) {
         const livePaymentItems = capturedPayments.map((p) => {
             const amountInRupees = Math.round(p.amount / 100)
             rzpTotal += amountInRupees
+
+            const totalFeePaise = typeof p.fee === "number" ? p.fee : 0
+            const taxPaise = typeof p.tax === "number" ? p.tax : 0
+            const baseFeePaise = Math.max(0, totalFeePaise - taxPaise)
+
+            rzpTotalFeePaise += totalFeePaise
+            rzpTotalTaxPaise += taxPaise
+            rzpTotalBaseFeePaise += baseFeePaise
 
             let category: "subscription" | "webinar" | "other" = "other"
             if (p.invoice_id) {
@@ -128,6 +141,9 @@ export async function GET(request: NextRequest) {
             return {
                 id: p.id,
                 amount: amountInRupees,
+                fee: Math.round(totalFeePaise) / 100,
+                baseFee: Math.round(baseFeePaise) / 100,
+                tax: Math.round(taxPaise) / 100,
                 currency: p.currency,
                 status: p.status,
                 method: p.method || "unknown",
@@ -218,11 +234,22 @@ export async function GET(request: NextRequest) {
         const matchPercentage = maxVal > 0 ? Math.round(((maxVal - Math.abs(differenceAmount)) / maxVal) * 1000) / 10 : 100
         const isReconciled = matchPercentage >= 98 || Math.abs(differenceAmount) <= 500
 
+        const totalChargesRupees = Math.round(rzpTotalFeePaise) / 100
+        const baseFeeRupees = Math.round(rzpTotalBaseFeePaise) / 100
+        const gstTaxRupees = Math.round(rzpTotalTaxPaise) / 100
+        const effectiveRatePct = rzpTotal > 0 ? Math.round((totalChargesRupees / rzpTotal) * 10000) / 100 : 0
+
         return NextResponse.json({
             success: true,
             data: {
                 monthKey: targetMonth,
                 monthLabel: formatMonthLabel(targetMonth),
+                charges: {
+                    totalCharges: totalChargesRupees,
+                    baseFee: baseFeeRupees,
+                    gstTax: gstTaxRupees,
+                    effectiveRatePct,
+                },
                 reconciliation: {
                     isReconciled,
                     matchPercentage,
