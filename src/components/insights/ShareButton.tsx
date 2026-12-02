@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Share2, Check, Gift, Copy, X, Link2, AlertCircle } from "lucide-react"
+import { Share2, Check, Gift, Copy, X, AlertCircle } from "lucide-react"
 
 interface GiftStatus {
   eligible: boolean
@@ -119,31 +119,6 @@ export function ShareButton({
     }
   }
 
-  const getGiftUrl = () => {
-    if (!slug || !giftStatus?.giftLink?.token) return ""
-    return `${window.location.origin}/insights/${slug}?gift=${encodeURIComponent(giftStatus.giftLink.token)}`
-  }
-
-  const handleNativeGiftShare = async () => {
-    const giftUrl = getGiftUrl()
-    if (!giftUrl) return
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: `Gifted Insight: ${title}`,
-          text: `I'm sharing this First Principles Investing research memo with you (free access):`,
-          url: giftUrl,
-        })
-      } catch {
-        // Aborted
-      }
-    } else {
-      await navigator.clipboard.writeText(giftUrl)
-      setGiftCopied(true)
-      setTimeout(() => setGiftCopied(false), 2500)
-    }
-  }
-
   return (
     <>
       {canGift && menuOpen && (
@@ -202,33 +177,23 @@ export function ShareButton({
               })()}
 
               {giftStatus?.giftLink ? (
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleCreateOrCopyGiftLink}
-                    disabled={loadingGift || giftStatus.giftLink.remainingSlots === 0}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F5B800] px-3 py-2 text-xs font-bold text-black hover:brightness-105 disabled:opacity-50 cursor-pointer"
-                  >
-                    {giftCopied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        Copy Gift Link
-                      </>
-                    )}
-                  </button>
-                  <button
-                    onClick={handleNativeGiftShare}
-                    disabled={giftStatus.giftLink.remainingSlots === 0}
-                    className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
-                    title="Share Gift Link"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <button
+                  onClick={handleCreateOrCopyGiftLink}
+                  disabled={loadingGift || giftStatus.giftLink.remainingSlots === 0}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F5B800] px-3 py-2 text-xs font-bold text-black hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                >
+                  {giftCopied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Gift Link
+                    </>
+                  )}
+                </button>
               ) : (
                 <button
                   onClick={handleCreateOrCopyGiftLink}
@@ -247,14 +212,6 @@ export function ShareButton({
                 </p>
               )}
             </div>
-
-            <button
-              onClick={handleStandardShare}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
-              {copied ? "Standard Link Copied" : "Copy Standard Article URL"}
-            </button>
           </div>
         </div>
       )}
