@@ -66,14 +66,15 @@ export default async function InsightPage({ params, searchParams }: Props) {
 
     const startOfDay = getStartOfTodayKolkata().toISOString()
 
-    // Fetch post, auth session, comments, events, Super30 programs, and admin session in parallel
-    const [post, session, commentsResult, upcomingEvents, super30Programs, isAdmin] = await Promise.all([
+    // Fetch post, auth session, comments, events, Super30 programs, admin session, and 24h gate status in parallel
+    const [post, session, commentsResult, upcomingEvents, super30Programs, isAdmin, publicGateStatus] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug }, { next: { revalidate: 60 } }),
         auth(),
         getComments(slug),
         client.fetch<Event[]>(eventsQuery, { startOfDay }, { next: { revalidate: 60 } }),
         client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } }),
         isAdminAuthenticated(),
+        getPublicLeadGateStatus(slug),
     ])
 
     const liveWebinar = upcomingEvents?.[0]
@@ -104,7 +105,6 @@ export default async function InsightPage({ params, searchParams }: Props) {
     let giftCreatorFirstName: string | undefined
     let giftPreview: Awaited<ReturnType<typeof getGiftTokenPreview>> | null = null
     let canGiftArticle = false
-    let publicGateStatus: { active: boolean; expiresAt: string | null } = { active: false, expiresAt: null }
     let hasPublicLeadAccess = false
 
     if (isSubscriberOnly && !hasSubscriptionAccess) {
@@ -120,11 +120,8 @@ export default async function InsightPage({ params, searchParams }: Props) {
             giftPreview = await getGiftTokenPreview(giftToken, slug)
         }
 
-        if (!hasGiftAccess) {
-            publicGateStatus = await getPublicLeadGateStatus(slug)
-            if (publicGateStatus.active) {
-                hasPublicLeadAccess = verifyPublicLeadGateCookie(publicGateCookieValue, slug)
-            }
+        if (!hasGiftAccess && publicGateStatus.active) {
+            hasPublicLeadAccess = verifyPublicLeadGateCookie(publicGateCookieValue, slug)
         }
     } else if (isSubscriberOnly && hasSubscriptionAccess && session?.user?.id) {
         const eligibility = await getUserGiftEligibility(session.user.id)
@@ -146,7 +143,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
             {isSubscriberOnly && <CopyProtection />}
             <Navbar />
             <main className="flex-1 blog-main-container">
-                {liveWebinar && (
+                {liveWebinar && !publicGateStatus.active && (
                     <AnnouncementBar event={liveWebinar} isSubscriber={hasSubscriptionAccess} />
                 )}
                 {/* Desktop Left Sidebar Table of Contents (Claude / Gemini style) */}
