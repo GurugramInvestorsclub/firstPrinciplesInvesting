@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
-import { Eye, ExternalLink, Sparkles, Loader2, Search, CheckCircle2, ShieldAlert, FileText } from "lucide-react"
+import { Eye, ExternalLink, Sparkles, Loader2, Search, CheckCircle2, ShieldAlert, FileText, Clock, Unlock } from "lucide-react"
 
 export interface AdminPostItem {
     _id: string
@@ -20,10 +20,13 @@ export interface AdminPostItem {
 
 interface Props {
     posts: AdminPostItem[]
+    initialActiveGates?: Record<string, string>
 }
 
-export function PostsAdminClient({ posts: initialPosts }: Props) {
+export function PostsAdminClient({ posts: initialPosts, initialActiveGates = {} }: Props) {
     const [posts, setPosts] = useState<AdminPostItem[]>(initialPosts)
+    const [activeGates, setActiveGates] = useState<Record<string, string>>(initialActiveGates)
+    const [togglingGateSlug, setTogglingGateSlug] = useState<string | null>(null)
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved">("all")
     const [approvingId, setApprovingId] = useState<string | null>(null)
@@ -70,6 +73,41 @@ export function PostsAdminClient({ posts: initialPosts }: Props) {
             alert(err instanceof Error ? err.message : "Error approving post")
         } finally {
             setApprovingId(null)
+        }
+    }
+
+    const handleToggle24hGate = async (post: AdminPostItem, isActive: boolean) => {
+        const slugStr = (typeof post.slug === "object" ? post.slug?.current : post.slug)?.trim().toLowerCase()
+        if (!slugStr) return
+
+        const confirmMsg = isActive
+            ? `Disable 24-Hour Free Access for "${post.title || slugStr}" and restore the paid paywall immediately?`
+            : `Enable 24-Hour Free Access (Name + Email capture) for "${post.title || slugStr}"?`
+        if (!confirm(confirmMsg)) return
+
+        setTogglingGateSlug(slugStr)
+        try {
+            const res = await fetch(`/api/admin/posts/${encodeURIComponent(slugStr)}/public-gate`, {
+                method: isActive ? "DELETE" : "POST",
+                headers: { "Content-Type": "application/json" },
+                ...(isActive ? {} : { body: JSON.stringify({ hours: 24 }) }),
+            })
+            const data = await res.json()
+            if (!res.ok || !data.success) throw new Error(data.error || "Failed to update 24h free access")
+
+            setActiveGates((prev) => {
+                const next = { ...prev }
+                if (isActive) {
+                    delete next[slugStr]
+                } else if (data.expiresAt) {
+                    next[slugStr] = data.expiresAt
+                }
+                return next
+            })
+        } catch (err) {
+            alert(err instanceof Error ? err.message : "Error updating 24h free access")
+        } finally {
+            setTogglingGateSlug(null)
         }
     }
 
@@ -272,6 +310,38 @@ export function PostsAdminClient({ posts: initialPosts }: Props) {
                                                         <ExternalLink className="w-3.5 h-3.5" />
                                                         <span>Studio</span>
                                                     </a>
+
+                                                    {post.access === "subscriber" && !isPending && slugStr && (() => {
+                                                        const normalizedSlug = slugStr.trim().toLowerCase()
+                                                        const gateExpiresAt = activeGates[normalizedSlug]
+                                                        const isGateActive = Boolean(gateExpiresAt && new Date(gateExpiresAt).getTime() > Date.now())
+                                                        const isToggling = togglingGateSlug === normalizedSlug
+                                                        return (
+                                                            <button
+                                                                onClick={() => handleToggle24hGate(post, isGateActive)}
+                                                                disabled={isToggling}
+                                                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                                                    isGateActive
+                                                                        ? "border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300"
+                                                                        : "border border-white/15 bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white"
+                                                                }`}
+                                                                title={
+                                                                    isGateActive
+                                                                        ? `24h Free Access active until ${new Date(gateExpiresAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}. Click to disable.`
+                                                                        : "Open this article for 24h Free Access (Name + Email capture)"
+                                                                }
+                                                            >
+                                                                {isToggling ? (
+                                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                                ) : isGateActive ? (
+                                                                    <Clock className="w-3.5 h-3.5" />
+                                                                ) : (
+                                                                    <Unlock className="w-3.5 h-3.5" />
+                                                                )}
+                                                                <span>{isGateActive ? "24h Free On" : "24h Free Access"}</span>
+                                                            </button>
+                                                        )
+                                                    })()}
 
                                                     {isPending && slugStr && (
                                                         <button

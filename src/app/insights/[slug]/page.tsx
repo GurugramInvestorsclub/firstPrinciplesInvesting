@@ -28,6 +28,7 @@ import { AdminPreviewToolbar } from "@/components/insights/AdminPreviewToolbar"
 import { ArticleUpdatesBlock } from "@/components/insights/ArticleUpdatesBlock"
 import { ArticleDisclaimer } from "@/components/insights/ArticleDisclaimer"
 import { GiftArticleUnlockCard } from "@/components/insights/GiftArticleUnlockCard"
+import { PublicLeadGateCard } from "@/components/insights/PublicLeadGateCard"
 import { cookies } from "next/headers"
 import {
     GIFT_ACCESS_COOKIE_NAME,
@@ -35,6 +36,11 @@ import {
     getUserGiftEligibility,
     verifyGiftAccessCookieForSlug,
 } from "@/lib/article-gift-service"
+import {
+    getPublicLeadGateStatus,
+    PUBLIC_LEAD_GATE_COOKIE_NAME,
+    verifyPublicLeadGateCookie,
+} from "@/lib/public-lead-gate"
 
 export const dynamic = "force-dynamic"
 
@@ -53,6 +59,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
     const giftToken = typeof resolvedSearchParams?.gift === "string" ? resolvedSearchParams.gift.trim() : ""
     const cookieStore = await cookies()
     const giftCookieValue = cookieStore.get(GIFT_ACCESS_COOKIE_NAME)?.value
+    const publicGateCookieValue = cookieStore.get(PUBLIC_LEAD_GATE_COOKIE_NAME)?.value
     const subscriptionUi = getInsightsSubscriptionUiState()
     const paywallReady =
         subscriptionUi.enabled && subscriptionUi.checkoutReady && subscriptionUi.webhookReady
@@ -97,6 +104,8 @@ export default async function InsightPage({ params, searchParams }: Props) {
     let giftCreatorFirstName: string | undefined
     let giftPreview: Awaited<ReturnType<typeof getGiftTokenPreview>> | null = null
     let canGiftArticle = false
+    let publicGateStatus: { active: boolean; expiresAt: string | null } = { active: false, expiresAt: null }
+    let hasPublicLeadAccess = false
 
     if (isSubscriberOnly && !hasSubscriptionAccess) {
         if (giftCookieValue) {
@@ -110,12 +119,19 @@ export default async function InsightPage({ params, searchParams }: Props) {
         if (!hasGiftAccess && giftToken) {
             giftPreview = await getGiftTokenPreview(giftToken, slug)
         }
+
+        if (!hasGiftAccess) {
+            publicGateStatus = await getPublicLeadGateStatus(slug)
+            if (publicGateStatus.active) {
+                hasPublicLeadAccess = verifyPublicLeadGateCookie(publicGateCookieValue, slug)
+            }
+        }
     } else if (isSubscriberOnly && hasSubscriptionAccess && session?.user?.id) {
         const eligibility = await getUserGiftEligibility(session.user.id)
         canGiftArticle = eligibility.eligible
     }
 
-    const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess && !hasGiftAccess
+    const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess && !hasGiftAccess && !hasPublicLeadAccess
     const previewBody = getPreviewBlocks(post)
     const callbackUrl = `/insights/${slug}`
 
@@ -228,6 +244,16 @@ export default async function InsightPage({ params, searchParams }: Props) {
                                         defaultName={session?.user?.name}
                                     />
                                 )}
+                                {publicGateStatus.active && publicGateStatus.expiresAt && !giftPreview ? (
+                                    <PublicLeadGateCard
+                                        slug={slug}
+                                        title={post.title}
+                                        expiresAt={publicGateStatus.expiresAt}
+                                        callbackUrl={callbackUrl}
+                                        defaultName={session?.user?.name}
+                                        defaultEmail={session?.user?.email}
+                                    />
+                                ) : (
                                 <section className="rounded-3xl border border-gold/20 bg-[radial-gradient(circle_at_top_right,rgba(245,184,0,0.12),transparent_45%),rgba(255,255,255,0.03)] p-6 md:p-8">
                                 <div className="space-y-3">
                                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold/80">
@@ -271,6 +297,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
                                     )}
                                 </div>
                             </section>
+                                )}
                             </div>
                         ) : null}
 

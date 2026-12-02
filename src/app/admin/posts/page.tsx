@@ -2,6 +2,7 @@ import { client } from "@/lib/sanity.client"
 import { adminAllPostsQuery } from "@/lib/sanity.queries"
 import { PostsAdminClient, AdminPostItem } from "./PostsAdminClient"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
+import { getAllActivePublicLeadGates } from "@/lib/public-lead-gate"
 import { redirect } from "next/navigation"
 
 export const dynamic = "force-dynamic"
@@ -12,7 +13,10 @@ export default async function AdminPostsPage() {
         redirect("/admin/login")
     }
 
-    const posts = await client.fetch<AdminPostItem[]>(adminAllPostsQuery, {}, { cache: "no-store" })
+    const [posts, activeGates] = await Promise.all([
+        client.fetch<AdminPostItem[]>(adminAllPostsQuery, {}, { cache: "no-store" }),
+        getAllActivePublicLeadGates(),
+    ])
 
-    return <PostsAdminClient posts={posts || []} />
+    return <PostsAdminClient posts={posts || []} initialActiveGates={activeGates} />
 }
