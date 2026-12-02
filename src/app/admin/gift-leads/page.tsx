@@ -61,8 +61,8 @@ export default function AdminGiftLeadsPage() {
   const [selectedDays, setSelectedDays] = useState("")
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null)
   const [updatingLinkId, setUpdatingLinkId] = useState<string | null>(null)
-  const [monthlyLimit, setMonthlyLimit] = useState<number>(2)
-  const [limitInput, setLimitInput] = useState<string>("2")
+  const [periodLimit, setPeriodLimit] = useState<number>(4)
+  const [limitInput, setLimitInput] = useState<string>("4")
   const [savingLimit, setSavingLimit] = useState(false)
   const [limitFeedback, setLimitFeedback] = useState<string | null>(null)
   const [stats, setStats] = useState<GiftLeadsStats>({
@@ -95,9 +95,9 @@ export default function AdminGiftLeadsPage() {
       if (json.stats) {
         setStats(json.stats)
       }
-      if (json.settings?.monthlyLimit) {
-        setMonthlyLimit(json.settings.monthlyLimit)
-        setLimitInput(String(json.settings.monthlyLimit))
+      if (json.settings?.periodLimit) {
+        setPeriodLimit(json.settings.periodLimit)
+        setLimitInput(String(json.settings.periodLimit))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load gift leads")
@@ -140,7 +140,7 @@ export default function AdminGiftLeadsPage() {
     }
   }
 
-  const handleSaveMonthlyLimit = async (newLimitVal?: number) => {
+  const handleSavePeriodLimit = async (newLimitVal?: number) => {
     const targetLimit = newLimitVal ?? parseInt(limitInput, 10)
     if (!Number.isInteger(targetLimit) || targetLimit < 1 || targetLimit > 20) {
       setLimitFeedback("Enter a whole number between 1 and 20.")
@@ -152,16 +152,16 @@ export default function AdminGiftLeadsPage() {
       const res = await fetch("/api/admin/gift-leads", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monthlyLimit: targetLimit }),
+        body: JSON.stringify({ periodLimit: targetLimit }),
       })
       const json = await res.json()
       if (!res.ok || !json.success) {
         setLimitFeedback(json.error || "Failed to save limit.")
         return
       }
-      setMonthlyLimit(json.data.monthlyLimit)
-      setLimitInput(String(json.data.monthlyLimit))
-      setLimitFeedback(`Saved! Members can now gift ${json.data.monthlyLimit} articles/month.`)
+      setPeriodLimit(json.data.periodLimit)
+      setLimitInput(String(json.data.periodLimit))
+      setLimitFeedback(`Saved! Members can now gift ${json.data.periodLimit} articles per subscription period.`)
       setTimeout(() => setLimitFeedback(null), 3500)
     } catch {
       setLimitFeedback("Network error saving limit.")
@@ -288,26 +288,26 @@ export default function AdminGiftLeadsPage() {
         </div>
       </div>
 
-      {/* Monthly Gift Quota Configuration */}
+      {/* Subscription Period Gift Quota Configuration */}
       <div style={{ background: "rgba(245, 184, 0, 0.06)", border: "1px solid rgba(245, 184, 0, 0.25)", borderRadius: "12px", padding: "16px 18px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "14px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <SlidersHorizontal style={{ width: "18px", height: "18px", color: "#F5B800" }} />
           <div>
             <div style={{ fontSize: "14px", fontWeight: 600, color: "#fff" }}>
-              Monthly Gift Quota per Member:{" "}
-              <span style={{ color: "#F5B800" }}>{monthlyLimit} articles / month</span>
+              Gift Quota per Subscription Period:{" "}
+              <span style={{ color: "#F5B800" }}>{periodLimit} articles / subscription</span>
             </div>
             <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)" }}>
-              Applies to active Quarterly &amp; Yearly members (each gifted article allows up to 3 unique reader emails).
+              Applies to active Quarterly &amp; Yearly members for their current subscription period.
             </div>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          {[2, 3, 4].map((preset) => (
+          {[2, 4, 6].map((preset) => (
             <button
               key={preset}
-              onClick={() => handleSaveMonthlyLimit(preset)}
+              onClick={() => handleSavePeriodLimit(preset)}
               disabled={savingLimit}
               style={{
                 padding: "6px 12px",
@@ -315,12 +315,12 @@ export default function AdminGiftLeadsPage() {
                 fontSize: "12px",
                 fontWeight: 600,
                 cursor: "pointer",
-                border: monthlyLimit === preset ? "1px solid #F5B800" : "1px solid rgba(255,255,255,0.14)",
-                background: monthlyLimit === preset ? "rgba(245, 184, 0, 0.2)" : "rgba(255,255,255,0.05)",
-                color: monthlyLimit === preset ? "#F5B800" : "#fff",
+                border: periodLimit === preset ? "1px solid #F5B800" : "1px solid rgba(255,255,255,0.14)",
+                background: periodLimit === preset ? "rgba(245, 184, 0, 0.2)" : "rgba(255,255,255,0.05)",
+                color: periodLimit === preset ? "#F5B800" : "#fff",
               }}
             >
-              {preset} / mo
+              {preset} / sub
             </button>
           ))}
           <input
@@ -341,7 +341,7 @@ export default function AdminGiftLeadsPage() {
             }}
           />
           <button
-            onClick={() => handleSaveMonthlyLimit()}
+            onClick={() => handleSavePeriodLimit()}
             disabled={savingLimit}
             style={{
               padding: "6px 14px",

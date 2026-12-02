@@ -5,8 +5,8 @@ import {
   ArticleGiftError,
   MAX_GIFT_REDEMPTIONS_PER_ARTICLE,
   ensureArticleGiftTablesExist,
-  getGiftMonthlyLimit,
-  setGiftMonthlyLimit,
+  getGiftPeriodLimit,
+  setGiftPeriodLimit,
 } from "@/lib/article-gift-service"
 import { getStartOfTodayKolkata } from "@/lib/utils"
 
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const [redemptions, allLinks, monthlyLimit] = await Promise.all([
+    const [redemptions, allLinks, periodLimit] = await Promise.all([
       prisma.articleGiftRedemption.findMany({
         where,
         include: {
@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
           expiresAt: true,
         },
       }),
-      getGiftMonthlyLimit(),
+      getGiftPeriodLimit(),
     ])
 
     const uniqueEmails = new Set(redemptions.map((r) => r.recipientEmail.toLowerCase())).size
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: redemptions,
       settings: {
-        monthlyLimit,
+        periodLimit,
         maxReadersPerArticle: MAX_GIFT_REDEMPTIONS_PER_ARTICLE,
       },
       stats: {
@@ -169,13 +169,13 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}))
-    const monthlyLimit = Number(body?.monthlyLimit)
+    const periodLimit = Number(body?.periodLimit ?? body?.monthlyLimit)
 
-    const savedLimit = await setGiftMonthlyLimit(monthlyLimit)
+    const savedLimit = await setGiftPeriodLimit(periodLimit)
 
     return NextResponse.json({
       success: true,
-      data: { monthlyLimit: savedLimit },
+      data: { periodLimit: savedLimit },
     })
   } catch (error) {
     if (error instanceof ArticleGiftError) {
@@ -183,7 +183,7 @@ export async function PUT(request: NextRequest) {
     }
     console.error("[Admin Gift Leads PUT Error]:", error)
     return NextResponse.json(
-      { success: false, error: "Failed to update monthly gift limit" },
+      { success: false, error: "Failed to update gift limit" },
       { status: 500 }
     )
   }

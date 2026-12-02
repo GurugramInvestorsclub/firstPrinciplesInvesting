@@ -3,11 +3,11 @@ import { InsightsPlanKey, InsightsSubscriptionStatus, Prisma } from "@prisma/cli
 import { prisma } from "@/lib/prisma"
 import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
 
-export const DEFAULT_GIFT_ARTICLES_PER_MONTH = 2
+export const DEFAULT_GIFT_ARTICLES_PER_PERIOD = 4
 export const MAX_GIFT_REDEMPTIONS_PER_ARTICLE = 3
-export const GIFT_LINK_EXPIRY_DAYS = 14
+export const GIFT_LINK_EXPIRY_DAYS = 7
 export const GIFT_ACCESS_COOKIE_NAME = "fpi_gift"
-export const GIFT_MONTHLY_LIMIT_SETTING_KEY = "gift_articles_per_month"
+export const GIFT_PERIOD_LIMIT_SETTING_KEY = "gift_articles_per_period"
 const COOKIE_VERSION = "v1"
 
 const ELIGIBLE_PLAN_KEYS: InsightsPlanKey[] = [
@@ -297,13 +297,13 @@ export async function verifyGiftAccessCookieForSlug(
 }
 
 /**
- * Reads the configurable monthly gift article limit from app_settings (default: 2).
+ * Reads the configurable gift article limit per subscription period from app_settings (default: 4).
  */
-export async function getGiftMonthlyLimit(): Promise<number> {
+export async function getGiftPeriodLimit(): Promise<number> {
   await ensureArticleGiftTablesExist()
   try {
     const setting = await prisma.appSetting.findUnique({
-      where: { key: GIFT_MONTHLY_LIMIT_SETTING_KEY },
+      where: { key: GIFT_PERIOD_LIMIT_SETTING_KEY },
       select: { value: true },
     })
     const parsed = setting ? parseInt(setting.value, 10) : NaN
@@ -313,21 +313,25 @@ export async function getGiftMonthlyLimit(): Promise<number> {
   } catch {
     // Fallback to default
   }
-  return DEFAULT_GIFT_ARTICLES_PER_MONTH
+  return DEFAULT_GIFT_ARTICLES_PER_PERIOD
 }
 
 /**
- * Updates the configurable monthly gift article limit in app_settings (1 to 20).
+ * Updates the configurable gift article limit per subscription period in app_settings (1 to 20).
  */
-export async function setGiftMonthlyLimit(limit: number): Promise<number> {
+export async function setGiftPeriodLimit(limit: number): Promise<number> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
-    throw new ArticleGiftError(400, "INVALID_LIMIT", "Monthly gift limit must be a whole number between 1 and 20.")
+    throw new ArticleGiftError(
+      400,
+      "INVALID_LIMIT",
+      "Gift limit per subscription period must be a whole number between 1 and 20."
+    )
   }
   await ensureArticleGiftTablesExist()
   await prisma.appSetting.upsert({
-    where: { key: GIFT_MONTHLY_LIMIT_SETTING_KEY },
+    where: { key: GIFT_PERIOD_LIMIT_SETTING_KEY },
     update: { value: String(limit) },
-    create: { key: GIFT_MONTHLY_LIMIT_SETTING_KEY, value: String(limit) },
+    create: { key: GIFT_PERIOD_LIMIT_SETTING_KEY, value: String(limit) },
   })
   return limit
 }
@@ -338,15 +342,16 @@ export async function setGiftMonthlyLimit(limit: number): Promise<number> {
 export async function getUserGiftEligibility(userId: string): Promise<{
   eligible: boolean
   planKey: InsightsPlanKey | null
-  monthlyUsed: number
-  monthlyLimit: number
+  periodStart: Date | null
+  periodUsed: number
+  periodLimit: number
 }> {
   await ensureArticleGiftTablesExist()
-  const monthlyLimit = await getGiftMonthlyLimit()
+  const periodLimit = await getGiftPeriodLimit()
 
   const hasAccess = await userHasInsightsAccess(userId)
   if (!hasAccess) {
-    return { eligible: false, planKey: null, monthlyUsed: 0, monthlyLimit }
+    return { eligible: false, planKey: null, periodStart: null, periodUsed: 0, periodLimit }
   }
 
   const activeEligibleSub = await prisma.insightsSubscription.findFirst({
@@ -362,33 +367,41 @@ export async function getUserGiftEligibility(userId: string): Promise<{
       },
     },
     orderBy: { createdAt: "desc" },
-    select: { planKey: true },
+    select: {
+      planKey: true,
+      currentStartAt: true,
+      startAt: true,
+      createdAt: true,
+    },
   })
 
   if (!activeEligibleSub) {
-    return { eligible: false, planKey: null, monthlyUsed: 0, monthlyLimit }
+    return { eligible: false, planKey: null, periodStart: null, periodUsed: 0, periodLimit }
   }
 
-  const monthKey = getCurrentMonthKeyKolkata()
-  const monthlyUsed = await prisma.articleGiftLink.count({
+  const periodStart =
+    activeEligibleSub.currentStartAt ?? activeEligibleSub.startAt ?? activeEligibleSub.createdAt
+
+  const periodUsed = await prisma.articleGiftLink.count({
     where: {
       creatorUserId: userId,
-      monthKey,
+      createdAt: { gte: periodStart },
     },
   })
 
   return {
     eligible: true,
     planKey: activeEligibleSub.planKey,
-    monthlyUsed,
-    monthlyLimit,
+    periodStart,
+    periodUsed,
+    periodLimit,
   }
 }
 
 export interface GiftLinkStatusResult {
   eligible: boolean
-  monthlyUsed: number
-  monthlyLimit: number
+  periodUsed: number
+  periodLimit: number
   giftLink: {
     token: string
     postSlug: string
@@ -411,8 +424,8 @@ export async function getGiftLinkStatusForArticle(
   if (!eligibility.eligible) {
     return {
       eligible: false,
-      monthlyUsed: 0,
-      monthlyLimit: eligibility.monthlyLimit,
+      periodUsed: 0,
+      periodLimit: eligibility.periodLimit,
       giftLink: null,
     }
   }
@@ -428,8 +441,8 @@ export async function getGiftLinkStatusForArticle(
 
   return {
     eligible: true,
-    monthlyUsed: eligibility.monthlyUsed,
-    monthlyLimit: eligibility.monthlyLimit,
+    periodUsed: eligibility.periodUsed,
+    periodLimit: eligibility.periodLimit,
     giftLink: existing
       ? {
           token: existing.token,
@@ -446,7 +459,7 @@ export async function getGiftLinkStatusForArticle(
 
 /**
  * Creates or returns an existing gift link for an eligible subscriber and article.
- * Enforces a maximum of 4 distinct articles gifted per calendar month (IST).
+ * Enforces the configurable limit of distinct articles gifted per subscription period.
  */
 export async function createOrGetArticleGiftLink(params: {
   userId: string
@@ -458,7 +471,7 @@ export async function createOrGetArticleGiftLink(params: {
   }
 
   const eligibility = await getUserGiftEligibility(params.userId)
-  if (!eligibility.eligible || !eligibility.planKey) {
+  if (!eligibility.eligible || !eligibility.planKey || !eligibility.periodStart) {
     throw new ArticleGiftError(
       403,
       "INELIGIBLE_PLAN",
@@ -466,6 +479,7 @@ export async function createOrGetArticleGiftLink(params: {
     )
   }
 
+  const periodStart = eligibility.periodStart
   const monthKey = getCurrentMonthKeyKolkata()
   const expiresAt = new Date(Date.now() + GIFT_LINK_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
 
@@ -484,24 +498,24 @@ export async function createOrGetArticleGiftLink(params: {
         const used = await tx.articleGiftLink.count({
           where: {
             creatorUserId: params.userId,
-            monthKey,
+            createdAt: { gte: periodStart },
           },
         })
-        return { link: existing, monthlyUsed: used }
+        return { link: existing, periodUsed: used }
       }
 
-      const usedThisMonth = await tx.articleGiftLink.count({
+      const usedInPeriod = await tx.articleGiftLink.count({
         where: {
           creatorUserId: params.userId,
-          monthKey,
+          createdAt: { gte: periodStart },
         },
       })
 
-      if (usedThisMonth >= eligibility.monthlyLimit) {
+      if (usedInPeriod >= eligibility.periodLimit) {
         throw new ArticleGiftError(
           403,
-          "MONTHLY_LIMIT_REACHED",
-          `You have reached your limit of ${eligibility.monthlyLimit} gifted articles for this month.`
+          "PERIOD_LIMIT_REACHED",
+          `You have reached your limit of ${eligibility.periodLimit} gifted articles for this subscription period.`
         )
       }
 
@@ -520,7 +534,7 @@ export async function createOrGetArticleGiftLink(params: {
         },
       })
 
-      return { link: created, monthlyUsed: usedThisMonth + 1 }
+      return { link: created, periodUsed: usedInPeriod + 1 }
     },
     {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -531,8 +545,8 @@ export async function createOrGetArticleGiftLink(params: {
 
   return {
     eligible: true,
-    monthlyUsed: result.monthlyUsed,
-    monthlyLimit: eligibility.monthlyLimit,
+    periodUsed: result.periodUsed,
+    periodLimit: eligibility.periodLimit,
     giftLink: {
       token: result.link.token,
       postSlug: result.link.postSlug,

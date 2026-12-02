@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       event: "article_gift_created" as never,
       properties: {
         post_slug: slug,
-        monthly_used: result.monthlyUsed,
+        period_used: result.periodUsed,
       } as never,
     }).catch(() => {})
 

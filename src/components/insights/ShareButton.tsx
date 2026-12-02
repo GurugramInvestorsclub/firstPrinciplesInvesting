@@ -5,8 +5,8 @@ import { Share2, Check, Gift, Copy, X, Link2, AlertCircle } from "lucide-react"
 
 interface GiftStatus {
   eligible: boolean
-  monthlyUsed: number
-  monthlyLimit: number
+  periodUsed: number
+  periodLimit: number
   giftLink: {
     token: string
     postSlug: string
@@ -163,54 +163,71 @@ export function ShareButton({
           </div>
 
           <div className="space-y-3">
-            <div className="rounded-xl border border-[#F5B800]/20 bg-[#F5B800]/5 p-3">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-white">Gift Link (Up to 3 friends)</span>
-                {giftStatus && (
-                  <span className="text-[#F5B800] font-medium">
-                    {Math.max(0, giftStatus.monthlyLimit - giftStatus.monthlyUsed)}/{giftStatus.monthlyLimit} left this month
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-white/60 leading-relaxed mb-2.5">
-                Friends enter their email to bypass the paywall and read this memo free.
-              </p>
+            <div className="rounded-xl border border-[#F5B800]/20 bg-[#F5B800]/5 p-3 space-y-3">
+              {giftStatus && (() => {
+                const used = giftStatus.periodUsed
+                const limit = giftStatus.periodLimit
+                const ratio = limit > 0 ? used / limit : 1
+                const pct = Math.min(100, Math.max(0, ratio * 100))
+
+                const colorClasses =
+                  used >= limit
+                    ? { text: "text-red-400", fill: "bg-red-500", track: "bg-red-500/20" }
+                    : ratio >= 0.5
+                    ? { text: "text-[#F5B800]", fill: "bg-[#F5B800]", track: "bg-[#F5B800]/20" }
+                    : { text: "text-emerald-400", fill: "bg-emerald-500", track: "bg-emerald-500/20" }
+
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-white/70 font-medium">Articles shared</span>
+                      <span className={`font-semibold tabular-nums ${colorClasses.text}`}>
+                        {used}/{limit}
+                      </span>
+                    </div>
+                    <div
+                      className={`h-2 w-full rounded-full overflow-hidden ${colorClasses.track}`}
+                      role="progressbar"
+                      aria-valuenow={used}
+                      aria-valuemin={0}
+                      aria-valuemax={limit}
+                    >
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${colorClasses.fill}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })()}
 
               {giftStatus?.giftLink ? (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-emerald-400 font-medium">
-                    <span>
-                      {giftStatus.giftLink.remainingSlots} of {giftStatus.giftLink.maxRedemptions} friend reads left
-                    </span>
-                    <span>14d validity</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleCreateOrCopyGiftLink}
-                      disabled={loadingGift || giftStatus.giftLink.remainingSlots === 0}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F5B800] px-3 py-2 text-xs font-bold text-black hover:brightness-105 disabled:opacity-50 cursor-pointer"
-                    >
-                      {giftCopied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          Copied!
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          Copy Gift Link
-                        </>
-                      )}
-                    </button>
-                    <button
-                      onClick={handleNativeGiftShare}
-                      disabled={giftStatus.giftLink.remainingSlots === 0}
-                      className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
-                      title="Share Gift Link"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleCreateOrCopyGiftLink}
+                    disabled={loadingGift || giftStatus.giftLink.remainingSlots === 0}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F5B800] px-3 py-2 text-xs font-bold text-black hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                  >
+                    {giftCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Gift Link
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={handleNativeGiftShare}
+                    disabled={giftStatus.giftLink.remainingSlots === 0}
+                    className="inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                    title="Share Gift Link"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               ) : (
                 <button
@@ -224,7 +241,7 @@ export function ShareButton({
               )}
 
               {giftError && (
-                <p className="mt-2 text-[11px] text-red-400 flex items-start gap-1">
+                <p className="text-[11px] text-red-400 flex items-start gap-1">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                   {giftError}
                 </p>
