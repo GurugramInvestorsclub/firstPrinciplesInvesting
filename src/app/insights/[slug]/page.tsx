@@ -291,7 +291,13 @@ export default async function InsightPage({ params, searchParams }: Props) {
                             currentUserId={session?.user?.id}
                         />
                     </article>
-                <ShareButton title={post.title} text={post.excerpt || ""} slug={slug} canGift={canGiftArticle} />
+                <ShareButton
+                    title={post.title}
+                    text={post.excerpt || ""}
+                    slug={slug}
+                    canGift={canGiftArticle}
+                    publishedAt={post.publishedAt}
+                />
             </main>
             <Footer />
         </ArticleThemeWrapper>

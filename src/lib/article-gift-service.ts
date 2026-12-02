@@ -6,9 +6,35 @@ import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
 export const DEFAULT_GIFT_ARTICLES_PER_PERIOD = 4
 export const MAX_GIFT_REDEMPTIONS_PER_ARTICLE = 3
 export const GIFT_LINK_EXPIRY_DAYS = 7
+export const GIFT_SHARE_DELAY_DAYS = 5
 export const GIFT_ACCESS_COOKIE_NAME = "fpi_gift"
 export const GIFT_PERIOD_LIMIT_SETTING_KEY = "gift_articles_per_period"
 const COOKIE_VERSION = "v1"
+
+export function getArticleGiftUnlockInfo(publishedAt?: string | null): {
+  canShare: boolean
+  unlocksAt: string | null
+  daysRemaining: number
+} {
+  if (!publishedAt) {
+    return { canShare: true, unlocksAt: null, daysRemaining: 0 }
+  }
+  const publishedMs = new Date(publishedAt).getTime()
+  if (Number.isNaN(publishedMs)) {
+    return { canShare: true, unlocksAt: null, daysRemaining: 0 }
+  }
+  const unlockMs = publishedMs + GIFT_SHARE_DELAY_DAYS * 24 * 60 * 60 * 1000
+  const nowMs = Date.now()
+  if (nowMs >= unlockMs) {
+    return { canShare: true, unlocksAt: new Date(unlockMs).toISOString(), daysRemaining: 0 }
+  }
+  const daysRemaining = Math.max(1, Math.ceil((unlockMs - nowMs) / (24 * 60 * 60 * 1000)))
+  return {
+    canShare: false,
+    unlocksAt: new Date(unlockMs).toISOString(),
+    daysRemaining,
+  }
+}
 
 const ELIGIBLE_PLAN_KEYS: InsightsPlanKey[] = [
   InsightsPlanKey.THREE_MONTHLY,

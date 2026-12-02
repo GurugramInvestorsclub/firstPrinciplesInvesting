@@ -1,7 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Share2, Check, Gift, Copy, X, AlertCircle } from "lucide-react"
+import { Share2, Check, Gift, Copy, X, AlertCircle, Lock } from "lucide-react"
+
+const SHARE_DELAY_DAYS = 5
 
 interface GiftStatus {
   eligible: boolean
@@ -24,12 +26,14 @@ export function ShareButton({
   className = "",
   slug,
   canGift = false,
+  publishedAt,
 }: {
   title: string
   text?: string
   className?: string
   slug?: string
   canGift?: boolean
+  publishedAt?: string
 }) {
   const [isMounted, setIsMounted] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -64,6 +68,27 @@ export function ShareButton({
   }, [menuOpen, canGift, slug, giftStatus])
 
   if (!isMounted) return null
+
+  const publishedMs = publishedAt ? new Date(publishedAt).getTime() : NaN
+  const unlockMs = !Number.isNaN(publishedMs)
+    ? publishedMs + SHARE_DELAY_DAYS * 24 * 60 * 60 * 1000
+    : 0
+  const isShareLocked = Boolean(publishedAt && !Number.isNaN(publishedMs) && Date.now() < unlockMs)
+  const daysRemaining = isShareLocked
+    ? Math.max(1, Math.ceil((unlockMs - Date.now()) / (24 * 60 * 60 * 1000)))
+    : 0
+  const unlockDateLabel = isShareLocked
+    ? new Date(unlockMs).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      })
+    : null
+
+  if (isShareLocked && !canGift) {
+    return null
+  }
 
   const handleStandardShare = async () => {
     const url = window.location.href
@@ -176,7 +201,19 @@ export function ShareButton({
                 )
               })()}
 
-              {giftStatus?.giftLink ? (
+              {isShareLocked ? (
+                <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-xs text-white/75 flex items-start gap-2">
+                  <Lock className="h-4 w-4 text-[#F5B800] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-white">
+                      Sharing unlocks in {daysRemaining} {daysRemaining === 1 ? "day" : "days"}
+                    </p>
+                    <p className="text-[11px] text-white/60 mt-0.5">
+                      Members can share &amp; gift this article starting {unlockDateLabel} (5 days after publishing).
+                    </p>
+                  </div>
+                </div>
+              ) : giftStatus?.giftLink ? (
                 <button
                   onClick={handleCreateOrCopyGiftLink}
                   disabled={loadingGift || giftStatus.giftLink.remainingSlots === 0}

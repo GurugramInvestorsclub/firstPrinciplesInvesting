@@ -6,6 +6,7 @@ import { Post } from "@/lib/types"
 import {
   ArticleGiftError,
   createOrGetArticleGiftLink,
+  getArticleGiftUnlockInfo,
   getGiftLinkStatusForArticle,
   isValidSlug,
 } from "@/lib/article-gift-service"
@@ -60,6 +61,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: "Only subscriber-only articles require a gift link" },
         { status: 400 }
+      )
+    }
+
+    const unlockInfo = getArticleGiftUnlockInfo(post.publishedAt)
+    if (!unlockInfo.canShare) {
+      const unlockLabel = unlockInfo.unlocksAt
+        ? new Date(unlockInfo.unlocksAt).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "Asia/Kolkata",
+          })
+        : `in ${unlockInfo.daysRemaining} day(s)`
+      return NextResponse.json(
+        {
+          success: false,
+          code: "SHARE_LOCKED_WINDOW",
+          error: `Sharing unlocks 5 days after publication (available ${unlockLabel}).`,
+          unlocksAt: unlockInfo.unlocksAt,
+          daysRemaining: unlockInfo.daysRemaining,
+        },
+        { status: 403 }
       )
     }
 
