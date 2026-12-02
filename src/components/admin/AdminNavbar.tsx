@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/admin/gift-leads", label: "Gift Leads" },
   { href: "/admin/coupons", label: "Coupons" },
   { href: "/admin/subscriptions", label: "Subscriptions" },
+  { href: "/admin/abandoned-carts", label: "Abandoned Carts" },
   { href: "/admin/analytics", label: "Analytics" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/broadcast", label: "Broadcast" },

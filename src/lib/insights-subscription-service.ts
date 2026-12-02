@@ -1288,6 +1288,18 @@ async function triggerSubscriptionConfirmationEmailIfNeeded(params: {
       console.error("Failed to sync subscriber to Brevo active members list:", brevoErr)
     })
 
+    // Mark any abandoned cart recovery log as converted & remove from Brevo List 25 (non-blocking)
+    import("@/lib/abandoned-cart-service")
+      .then((m) =>
+        m.markAbandonedCartConvertedForUser({
+          userId: subscription.userId,
+          email: subscription.user.email,
+        })
+      )
+      .catch((err) => {
+        console.error("Failed to mark abandoned cart converted:", err)
+      })
+
     const existingAudit = await prisma.insightsSubscriptionAuditLog.findFirst({
       where: {
         subscriptionId: subscription.id,
@@ -2952,6 +2964,18 @@ export async function grantManualInsightsSubscription(
   }).catch((err) => {
     console.error("Failed to add manually granted subscriber to Brevo active members list:", err)
   })
+
+  // Mark any abandoned cart recovery log as converted & remove from Brevo List 25 (non-blocking)
+  import("@/lib/abandoned-cart-service")
+    .then((m) =>
+      m.markAbandonedCartConvertedForUser({
+        userId: user.id,
+        email,
+      })
+    )
+    .catch((err) => {
+      console.error("Failed to mark abandoned cart converted on manual grant:", err)
+    })
 
   return serializeMembership(updatedSubscription)
 }

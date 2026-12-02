@@ -635,4 +635,35 @@ model AppSetting {
   @@map("app_settings")
 }
 
+model AbandonedCartLog {
+  id                 String    @id @default(cuid())
+  sourceType         String    @default("SUBSCRIPTION") @map("source_type")
+  sourceId           String    @unique @map("source_id")
+  userId             String    @map("user_id")
+  userEmail          String    @map("user_email")
+  userName           String?   @map("user_name")
+  userPhone          String?   @map("user_phone")
+  planKey            String?   @map("plan_key")
+  itemLabel          String    @map("item_label")
+  amountInr          Int       @default(0) @map("amount_inr")
+  abandonedAt        DateTime  @map("abandoned_at")
+  addedToBrevoAt     DateTime? @map("added_to_brevo_at")
+  inBrevoList        Boolean   @default(false) @map("in_brevo_list")
+  emailSentAt        DateTime? @map("email_sent_at")
+  emailStatus        String    @default("PENDING") @map("email_status")
+  emailError         String?   @map("email_error")
+  brevoRemoved       Boolean   @default(false) @map("brevo_removed")
+  removedFromBrevoAt DateTime? @map("removed_from_brevo_at")
+  subscribed         Boolean   @default(false)
+  convertedAt        DateTime? @map("converted_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@index([userEmail])
+  @@index([emailStatus])
+  @@index([abandonedAt])
+  @@map("abandoned_cart_logs")
+}
+
 

@@ -49,6 +49,7 @@ export interface BrevoLeadsSyncResult {
 const DEFAULT_BREVO_MEMBERS_LIST_ID = 15
 const DEFAULT_BREVO_REGISTERED_USERS_LIST_ID = 20
 const DEFAULT_BREVO_LEADS_LIST_ID = 8
+const DEFAULT_BREVO_ABANDONED_CART_LIST_ID = 25
 
 export function getBrevoApiKey(): string | null {
   return process.env.BREVO_API_KEY?.trim() || null
@@ -85,6 +86,17 @@ export function getBrevoLeadsListId(): number {
     }
   }
   return DEFAULT_BREVO_LEADS_LIST_ID
+}
+
+export function getBrevoAbandonedCartListId(): number {
+  const envVal = process.env.BREVO_ABANDONED_CART_LIST_ID
+  if (envVal) {
+    const parsed = parseInt(envVal.trim(), 10)
+    if (!isNaN(parsed) && parsed > 0) {
+      return parsed
+    }
+  }
+  return DEFAULT_BREVO_ABANDONED_CART_LIST_ID
 }
 
 /**
@@ -823,6 +835,143 @@ export async function addSampleReaderToBrevoList(params: {
     return false
   } catch (err) {
     console.warn("Error in addSampleReaderToBrevoList:", err)
+    return false
+  }
+}
+
+/**
+ * Add or update a contact in the Brevo Abandoned Cart list (List ID 25 by default).
+ * Safe and non-blocking.
+ */
+export async function addContactToBrevoAbandonedList(params: {
+  email: string
+  name?: string | null
+  phone?: string | null
+  listId?: number
+  attributes?: Record<string, string | number | boolean>
+}): Promise<boolean> {
+  const apiKey = getBrevoApiKey()
+  const targetListId = params.listId || getBrevoAbandonedCartListId()
+
+  if (!apiKey) {
+    console.warn("BREVO_API_KEY not configured. Skipping Brevo abandoned cart list sync.")
+    return false
+  }
+
+  const normalizedEmail = params.email.trim().toLowerCase()
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    return false
+  }
+
+  const { firstName, lastName } = splitName(params.name)
+  const baseAttributes: Record<string, string | number | boolean> = { ...(params.attributes || {}) }
+  if (firstName && !baseAttributes.FIRSTNAME) baseAttributes.FIRSTNAME = firstName
+  if (lastName && !baseAttributes.LASTNAME) baseAttributes.LASTNAME = lastName
+
+  const withPhoneAttributes = { ...baseAttributes }
+  if (params.phone && params.phone.trim()) {
+    withPhoneAttributes.SMS = params.phone.trim()
+  }
+
+  try {
+    const res = await fetch("https://api.brevo.com/v3/contacts", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        email: normalizedEmail,
+        attributes: Object.keys(withPhoneAttributes).length > 0 ? withPhoneAttributes : undefined,
+        listIds: [targetListId],
+        updateEnabled: true,
+      }),
+    })
+
+    if (res.ok || res.status === 204 || res.status === 201) {
+      return true
+    }
+
+    const errBody = await res.text()
+    if (params.phone && errBody.includes("duplicate_parameter")) {
+      const retryRes = await fetch("https://api.brevo.com/v3/contacts", {
+        method: "POST",
+        headers: {
+          "api-key": apiKey,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          attributes: Object.keys(baseAttributes).length > 0 ? baseAttributes : undefined,
+          listIds: [targetListId],
+          updateEnabled: true,
+        }),
+      })
+      return retryRes.ok || retryRes.status === 204 || retryRes.status === 201
+    }
+
+    console.warn(`Brevo abandoned list add failed (${res.status}): ${errBody}`)
+    return false
+  } catch (err) {
+    console.warn("Error in addContactToBrevoAbandonedList:", err)
+    return false
+  }
+}
+
+/**
+ * Remove a contact from the Brevo Abandoned Cart list (List ID 25 by default).
+ * Does not delete the contact from Brevo CRM or other lists.
+ */
+export async function removeContactFromBrevoAbandonedList(params: {
+  email: string
+  listId?: number
+}): Promise<boolean> {
+  const apiKey = getBrevoApiKey()
+  const targetListId = params.listId || getBrevoAbandonedCartListId()
+
+  if (!apiKey) {
+    return false
+  }
+
+  const normalizedEmail = params.email.trim().toLowerCase()
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    return false
+  }
+
+  try {
+    const res = await fetch(`https://api.brevo.com/v3/contacts/lists/${targetListId}/contacts/remove`, {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        emails: [normalizedEmail],
+      }),
+    })
+
+    if (res.ok || res.status === 204 || res.status === 200) {
+      return true
+    }
+
+    const errText = await res.text()
+    // If contact is already not in list or doesn't exist in Brevo, treat as cleanly absent from list
+    if (
+      res.status === 404 ||
+      errText.includes("document_not_found") ||
+      errText.includes("Contact already removed") ||
+      errText.includes("not in list")
+    ) {
+      return true
+    }
+
+    console.warn(`Brevo abandoned list remove warning (${res.status}): ${errText}`)
+    return false
+  } catch (err) {
+    console.warn("Error in removeContactFromBrevoAbandonedList:", err)
     return false
   }
 }
