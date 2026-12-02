@@ -186,7 +186,7 @@ export default async function SampleReadPage({
             <main className="flex-1 blog-main-container">
                 {headings.length > 1 && <TableOfContents headings={headings} variant="desktop" />}
 
-                <article className="container max-w-3xl px-4 sm:px-8 py-12 md:py-20 mx-auto blog-article-container">
+                <article className="container max-w-3xl px-4 sm:px-8 pt-24 pb-12 md:pt-28 md:pb-20 mx-auto blog-article-container">
                     {isUnlocked && unlockExpiresAt && (
                         <div className="mb-6 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-amber-100">
                             <span className="inline-flex items-center gap-2">

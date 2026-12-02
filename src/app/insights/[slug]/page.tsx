@@ -155,7 +155,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
                 <EventPromoCarousel events={upcomingEvents} super30Programs={super30Programs} />
 
 
-                <article className="container max-w-3xl px-4 sm:px-8 py-12 md:py-20 mx-auto blog-article-container">
+                <article className="container max-w-3xl px-4 sm:px-8 pt-24 pb-12 md:pt-28 md:pb-20 mx-auto blog-article-container">
                     <header className="mb-12 text-left">
                         <div className="flex items-center justify-between gap-4 mb-4">
                             <h1 className="text-4xl md:text-5xl font-bold tracking-tight leading-tight">
@@ -251,7 +251,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
                                         defaultEmail={session?.user?.email}
                                     />
                                 ) : (
-                                <section className="rounded-3xl border border-gold/20 bg-[radial-gradient(circle_at_top_right,rgba(245,184,0,0.12),transparent_45%),rgba(255,255,255,0.03)] p-6 md:p-8">
+                                <section className="article-paywall-card rounded-3xl border border-gold/20 bg-[radial-gradient(circle_at_top_right,rgba(245,184,0,0.12),transparent_45%),rgba(255,255,255,0.03)] p-6 md:p-8">
                                 <div className="space-y-3">
                                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold/80">
                                         Subscriber Insight

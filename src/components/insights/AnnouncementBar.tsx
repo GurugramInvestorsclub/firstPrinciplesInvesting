@@ -47,11 +47,11 @@ export function AnnouncementBar({ event, isSubscriber }: AnnouncementBarProps) {
             {/* Dynamic style injection to adjust page layout padding only when the bar is active */}
             <style dangerouslySetInnerHTML={{__html: `
                 .blog-main-container {
-                    padding-top: 3.5rem !important; /* 56px */
+                    padding-top: 4.75rem !important; /* 76px: clears fixed mobile navbar */
                 }
                 @media (min-width: 768px) {
                     .blog-main-container {
-                        padding-top: 4.5rem !important; /* 72px */
+                        padding-top: 5.25rem !important; /* 84px: clears fixed desktop navbar */
                     }
                 }
                 .blog-article-container {

@@ -770,6 +770,29 @@
   color: #92400E !important;
 }
 
+/* ─── Light Mode Overrides for Subscriber Paywall Card ─── */
+.article-theme-light .article-paywall-card {
+  background-color: #FFFFFF !important;
+  background-image: radial-gradient(circle at top right, rgba(245, 184, 0, 0.08), transparent 55%) !important;
+  border-color: rgba(217, 119, 6, 0.35) !important;
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08) !important;
+  color: #0F172A !important;
+}
+
+.article-theme-light .article-paywall-card .text-white {
+  color: #0F172A !important;
+}
+
+.article-theme-light .article-paywall-card .text-white\/80,
+.article-theme-light .article-paywall-card .text-white\/70,
+.article-theme-light .article-paywall-card .text-white\/60 {
+  color: #475569 !important;
+}
+
+.article-theme-light .article-paywall-card .text-gold\/80 {
+  color: #B45309 !important;
+}
+
 /* ─── Article List Typography (Bullets & Numbers) ─── */
 .prose ul,
 .prose-lg ul {
