@@ -74,7 +74,7 @@ export async function sendAbandonedCartRecoveryEmail(
         </p>
 
         <p style="${pStyle}">
-          More than 150 subscribers including HNIs, Fund Managers &amp; Retail Investors read our deep-dives every month.
+          More than <strong>150 subscribers including HNIs, Fund Managers &amp; Retail Investors</strong> read our deep-dives every month.
         </p>
 
         <p style="${pStyle}">
@@ -91,11 +91,6 @@ export async function sendAbandonedCartRecoveryEmail(
 
         <p style="${pStyle}">
           I recommend signing up for a quarter and discovering for yourself whether it worth it or not.
-        </p>
-
-        <p style="${pStyle}">
-          Become a subscriber by Clicking here :
-          <a href="${ctaUrl}" target="_blank" style="color: #b45309; font-weight: 600; text-decoration: underline;">${ctaUrl}</a>
         </p>
 
         <div style="margin: 22px 0 26px 0;">
