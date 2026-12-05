@@ -73,6 +73,10 @@ export default function AdminAbandonedCartsPage() {
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [activeFilter, setActiveFilter] = useState<FilterTab>("ALL")
+  const [showTestEmailPanel, setShowTestEmailPanel] = useState(false)
+  const [testEmail, setTestEmail] = useState("")
+  const [testName, setTestName] = useState("")
+  const [sendingTestEmail, setSendingTestEmail] = useState(false)
   const [notification, setNotification] = useState<{ message: string; type: "success" | "error" } | null>(null)
 
   const showNotification = (message: string, type: "success" | "error" = "success") => {
@@ -163,6 +167,38 @@ export default function AdminAbandonedCartsPage() {
       showNotification(err instanceof Error ? err.message : "Action failed", "error")
     } finally {
       setRetryingId(null)
+    }
+  }
+
+  const handleSendTestEmail = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmedEmail = testEmail.trim()
+    if (!trimmedEmail) {
+      showNotification("Please enter a recipient email address.", "error")
+      return
+    }
+    setSendingTestEmail(true)
+    try {
+      const res = await fetch("/api/admin/abandoned-carts/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          name: testName.trim() || undefined,
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to send test email")
+      }
+      showNotification(json.message || `Test email sent to ${trimmedEmail}`)
+      setTestEmail("")
+      setTestName("")
+      setShowTestEmailPanel(false)
+    } catch (err) {
+      showNotification(err instanceof Error ? err.message : "Failed to send test email", "error")
+    } finally {
+      setSendingTestEmail(false)
     }
   }
 
@@ -272,6 +308,26 @@ export default function AdminAbandonedCartsPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <button
+            onClick={() => setShowTestEmailPanel((prev) => !prev)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "10px 16px",
+              borderRadius: "8px",
+              background: showTestEmailPanel ? "rgba(245, 184, 0, 0.16)" : "rgba(255,255,255,0.06)",
+              border: showTestEmailPanel ? "1px solid var(--gold)" : "1px solid rgba(255,255,255,0.12)",
+              color: showTestEmailPanel ? "var(--gold)" : "#fff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            <Send style={{ width: "15px", height: "15px" }} />
+            Send Test Email
+          </button>
+
+          <button
             onClick={handleExportCsv}
             style={{
               display: "inline-flex",
@@ -314,6 +370,119 @@ export default function AdminAbandonedCartsPage() {
           </button>
         </div>
       </div>
+
+      {/* Send Test Email Panel */}
+      {showTestEmailPanel && (
+        <form
+          onSubmit={handleSendTestEmail}
+          style={{
+            ...cardStyle,
+            border: "1px solid rgba(245, 184, 0, 0.35)",
+            background: "rgba(245, 184, 0, 0.04)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "14px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+            <div>
+              <h2 style={{ fontSize: "15px", fontWeight: 700, color: "#fff", margin: 0 }}>
+                Send Test Recovery Email
+              </h2>
+              <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)", margin: "4px 0 0 0" }}>
+                Send a preview of the abandoned cart recovery email to any email address.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "flex-end" }}>
+            <div style={{ flex: "1 1 260px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <label style={{ fontSize: "12px", fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
+                Recipient Email *
+              </label>
+              <input
+                type="email"
+                required
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="e.g. rahul@firstprinciples.in"
+                style={{
+                  padding: "9px 12px",
+                  borderRadius: "8px",
+                  background: "rgba(0,0,0,0.35)",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                  color: "#fff",
+                  fontSize: "13px",
+                  outline: "none",
+                }}
+              />
+            </div>
+
+            <div style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <label style={{ fontSize: "12px", fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
+                Recipient Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={testName}
+                onChange={(e) => setTestName(e.target.value)}
+                placeholder="e.g. Rahul"
+                style={{
+                  padding: "9px 12px",
+                  borderRadius: "8px",
+                  background: "rgba(0,0,0,0.35)",
+                  border: "1px solid rgba(255,255,255,0.15)",
+                  color: "#fff",
+                  fontSize: "13px",
+                  outline: "none",
+                }}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                type="submit"
+                disabled={sendingTestEmail}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "10px 18px",
+                  borderRadius: "8px",
+                  background: "var(--gold)",
+                  color: "#000",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  border: "none",
+                  cursor: sendingTestEmail ? "not-allowed" : "pointer",
+                  opacity: sendingTestEmail ? 0.7 : 1,
+                }}
+              >
+                <Send style={{ width: "14px", height: "14px" }} />
+                {sendingTestEmail ? "Sending..." : "Send Test"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowTestEmailPanel(false)}
+                disabled={sendingTestEmail}
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: "rgba(255,255,255,0.8)",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
 
       {/* Summary KPI Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
