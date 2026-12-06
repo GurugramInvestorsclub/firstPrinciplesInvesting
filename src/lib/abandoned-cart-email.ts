@@ -78,7 +78,7 @@ export async function sendAbandonedCartRecoveryEmail(
         </p>
 
         <p style="${pStyle}">
-          We write 2 deep-dives per month covering companies undergoing <strong>RADICAL POSITIVE CHANGE</strong>. These companies qualify only if this RADICAL POSITIVE CHANGE can potentially multiply Revenues and profitability in the next 1-3 years.
+          We write 2 deep-dives per month covering companies undergoing <strong>RADICAL POSITIVE CHANGE</strong>. These companies qualify only if this <strong>RADICAL POSITIVE CHANGE</strong> can potentially multiply Revenues and profitability in the next 1-3 years.
         </p>
 
         <p style="${pStyle}">
