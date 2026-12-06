@@ -168,11 +168,10 @@ export function DemergerTrackerTable({ initialRecords, lastUpdated: initialLastU
 
                     <div className="w-full rounded-2xl border border-white/10 bg-[#121212] overflow-hidden shadow-2xl">
                         <iframe
-                            src="https://docs.google.com/spreadsheets/d/1AXHfMMJT8kJHDyyMUltsaKISW-JvryacBI6McPlctiY/preview"
+                            src="https://docs.google.com/spreadsheets/d/1AXHfMMJT8kJHDyyMUltsaKISW-JvryacBI6McPlctiY/htmlembed?gid=1568933591&widget=true&headers=false"
                             title="Sum of the Parts (SOTP) Valuation Sheet"
                             className="w-full h-[750px] border-0"
                             loading="lazy"
-                            sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
                         />
                     </div>
                 </div>

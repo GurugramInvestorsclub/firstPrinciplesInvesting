@@ -7,7 +7,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https://cdn.sanity.io https://*.sanity.io https://www.google-analytics.com https://*.contentsquare.net",
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://docs.google.com https://drive.google.com https://*.sanity.io wss://*.sanity.io https://*.contentsquare.net https://*.contentsquare.com",
-  "frame-src 'self' https://docs.google.com https://drive.google.com https://sheets.google.com https://checkout.razorpay.com https://api.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com https://*.contentsquare.net",
+  "frame-src 'self' https://docs.google.com https://drive.google.com https://sheets.google.com https://*.google.com https://*.googleusercontent.com https://checkout.razorpay.com https://api.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com https://*.contentsquare.net",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

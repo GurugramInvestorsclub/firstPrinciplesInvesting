@@ -22,14 +22,14 @@ export function SOTPValuationCard({
     sheetId = "1AXHfMMJT8kJHDyyMUltsaKISW-JvryacBI6McPlctiY",
     gid = "1568933591",
 }: SOTPValuationCardProps) {
-    const targetGidParam = gid ? `?gid=${gid}` : ""
-    const embedUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/preview${targetGidParam}`
+    const targetGidParam = gid ? `gid=${gid}&` : ""
+    const embedUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/htmlembed?${targetGidParam}widget=true&headers=false`
     const directUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/edit#gid=${gid}`
 
     return (
         <div className="space-y-4 p-4 sm:p-5 rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/[0.04] via-black/60 to-black/80 shadow-xl font-sans">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 gap-3">
                 <div className="flex items-center gap-2">
                     <div className="p-2 rounded-lg bg-gold/15 text-gold border border-gold/30">
                         <FileSpreadsheet className="w-4 h-4" />
@@ -43,6 +43,15 @@ export function SOTPValuationCard({
                         </span>
                     </div>
                 </div>
+                <a
+                    href={directUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-gold bg-gold/10 border border-gold/30 hover:bg-gold/20 transition-colors shrink-0"
+                >
+                    <span>Open Sheet</span>
+                    <ExternalLink className="w-3 h-3" />
+                </a>
             </div>
 
             {/* Embedded Live Google Sheet iframe */}
@@ -52,7 +61,6 @@ export function SOTPValuationCard({
                     title="Sum of the Parts (SOTP) Valuation Sheet"
                     className="w-full h-[480px] border-0"
                     loading="lazy"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
                 />
             </div>
 
