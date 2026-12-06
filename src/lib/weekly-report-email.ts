@@ -47,6 +47,10 @@ export async function sendWeeklyReportEmail(report: ReportData): Promise<boolean
   const newSubsCount = segmentation?.newSubscribersCount ?? report.totalNewSubscriptions
   const renewingSubsCount = segmentation?.renewingSubscribersCount ?? (report.renewingSubscriptions || 0)
   const totalPaidInPeriod = segmentation?.totalPaidSubscribers ?? (newSubsCount + renewingSubsCount)
+  const insightsConversionPct =
+    report.insightsVisitors > 0
+      ? Number(((newSubsCount / report.insightsVisitors) * 100).toFixed(2))
+      : 0
 
   const retention = report.detailedBreakdown?.renewalRetention
   const upcoming = report.detailedBreakdown?.upcomingRenewals
@@ -361,10 +365,11 @@ export async function sendWeeklyReportEmail(report: ReportData): Promise<boolean
               Insights Section Traffic
             </div>
             <div style="font-size: 24px; font-weight: 700; color: #111;">
-              ${formatNumber(report.insightsVisitors)}
+              ${formatNumber(report.insightsVisitors)} <span style="font-size: 12px; font-weight: 500; color: #64748b;">unique</span>
             </div>
             <div style="font-size: 12px; color: #666; margin-top: 4px;">
-              Insights Pageviews: <strong>${formatNumber(report.insightsPageviews)}</strong>
+              Insights Pageviews: <strong>${formatNumber(report.insightsPageviews)}</strong><br/>
+              Conversion Rate: <strong style="color: #065f46;">${insightsConversionPct}%</strong> <span style="color: #64748b;">(${newSubsCount} / ${formatNumber(report.insightsVisitors)})</span>
             </div>
           </td>
         </tr>

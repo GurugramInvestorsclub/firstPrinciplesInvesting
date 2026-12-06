@@ -413,8 +413,14 @@ export default function AdminReportsPage() {
       ["Total Pageviews", rep.totalPageviews],
       ["Most Visited Page", rep.topPagePath],
       ["Most Visited Page Views", rep.topPageViews],
-      ["Insights Section Visitors", rep.insightsVisitors],
+      ["Insights Section Unique Visitors", rep.insightsVisitors],
       ["Insights Section Pageviews", rep.insightsPageviews],
+      [
+        "Insights Conversion Rate (%)",
+        rep.insightsVisitors > 0
+          ? Number((((rep.detailedBreakdown?.subscriptionSegmentation?.newSubscribersCount ?? rep.totalNewSubscriptions) / rep.insightsVisitors) * 100).toFixed(2))
+          : 0,
+      ],
       ["New Signups", rep.newSignups],
       [""],
       ["Top Visited Pages", "Views"],
@@ -1050,7 +1056,7 @@ export default function AdminReportsPage() {
             <div style={cardStyle}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "14px" }}>
                 <span style={{ color: "rgba(255, 255, 255, 0.6)", fontSize: "13px", fontWeight: 500 }}>
-                  Visitors on Insights Page
+                  Unique Visitors on Insights Page
                 </span>
                 <div style={{ background: "rgba(168, 85, 247, 0.15)", padding: "8px", borderRadius: "8px" }}>
                   <BookOpen style={{ width: "20px", height: "20px", color: "#a855f7" }} />
@@ -1061,12 +1067,32 @@ export default function AdminReportsPage() {
                 <span style={{ fontSize: "32px", fontWeight: 700, color: "#fff", letterSpacing: "-0.02em" }}>
                   {formatNumber(displayReport.insightsVisitors)}
                 </span>
-                <span style={{ fontSize: "14px", color: "rgba(255,255,255,0.6)" }}>visitors</span>
+                <span style={{ fontSize: "14px", color: "rgba(255,255,255,0.6)" }}>unique visitors</span>
               </div>
 
-              <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "13px", marginTop: "8px" }}>
-                Insights Pageviews: <strong style={{ color: "#fff" }}>{formatNumber(displayReport.insightsPageviews)}</strong>
-              </div>
+              {(() => {
+                const newSubsForConv =
+                  displayReport.detailedBreakdown?.subscriptionSegmentation?.newSubscribersCount ??
+                  displayReport.totalNewSubscriptions
+                const convRate =
+                  displayReport.insightsVisitors > 0
+                    ? ((newSubsForConv / displayReport.insightsVisitors) * 100).toFixed(2)
+                    : "0.00"
+                return (
+                  <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "13px", marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                    <div>
+                      Insights Pageviews: <strong style={{ color: "#fff" }}>{formatNumber(displayReport.insightsPageviews)}</strong>
+                    </div>
+                    <div>
+                      Conversion Rate:{" "}
+                      <strong style={{ color: "#34d399" }}>{convRate}%</strong>{" "}
+                      <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                        ({newSubsForConv} new subs / {formatNumber(displayReport.insightsVisitors)} unique)
+                      </span>
+                    </div>
+                  </div>
+                )
+              })()}
 
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "12px", marginTop: "14px" }}>
                 {displayReport.totalVisitors > 0
