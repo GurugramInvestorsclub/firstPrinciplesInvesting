@@ -57,18 +57,19 @@ export default function Super30TopicDetailPage({ params }: { params: Promise<{ s
       {!loading && authorized === false && (
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.85)",
-            border: "1px solid rgba(245, 184, 0, 0.3)",
+            background: "var(--forum-surface)",
+            border: "1px solid rgba(245, 184, 0, 0.35)",
             borderRadius: "14px",
             padding: "48px 32px",
             textAlign: "center",
+            boxShadow: "var(--forum-shadow)",
           }}
         >
           <Key style={{ width: "32px", height: "32px", color: "var(--gold, #f5b800)", margin: "0 auto 16px" }} />
-          <h2 style={{ fontSize: "22px", fontWeight: 800, color: "#ffffff", margin: "0 0 10px 0" }}>
+          <h2 style={{ fontSize: "22px", fontWeight: 800, color: "var(--forum-text)", margin: "0 0 10px 0" }}>
             Super 30 Passcode Required
           </h2>
-          <p style={{ color: "rgba(255, 255, 255, 0.65)", fontSize: "14px", maxWidth: "480px", margin: "0 auto 24px" }}>
+          <p style={{ color: "var(--forum-text-muted)", fontSize: "14px", maxWidth: "480px", margin: "0 auto 24px" }}>
             Please unlock the Super 30 Forum with your invitation passcode to view this research discussion.
           </p>
           <Link

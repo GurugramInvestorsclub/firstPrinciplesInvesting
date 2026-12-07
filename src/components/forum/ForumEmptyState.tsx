@@ -15,8 +15,8 @@ export function ForumEmptyState({
   return (
     <div
       style={{
-        background: "rgba(22, 22, 22, 0.75)",
-        border: "1px solid rgba(255, 255, 255, 0.08)",
+        background: "var(--forum-surface)",
+        border: "1px solid var(--forum-border)",
         borderRadius: "12px",
         padding: "36px 24px",
         textAlign: "center",
@@ -24,6 +24,7 @@ export function ForumEmptyState({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
+        boxShadow: "var(--forum-shadow)",
       }}
     >
       <div
@@ -42,11 +43,11 @@ export function ForumEmptyState({
         <MessageSquareDashed style={{ width: "22px", height: "22px" }} />
       </div>
 
-      <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#ffffff", margin: "0 0 4px 0" }}>
+      <h3 style={{ fontSize: "16px", fontWeight: 700, color: "var(--forum-text)", margin: "0 0 4px 0" }}>
         No discussions yet
       </h3>
 
-      <p style={{ color: "rgba(255, 255, 255, 0.5)", fontSize: "13px", margin: "0 0 20px 0", maxWidth: "400px" }}>
+      <p style={{ color: "var(--forum-text-muted)", fontSize: "13px", margin: "0 0 20px 0", maxWidth: "400px" }}>
         Start the first investment discussion in the {forumName}.
       </p>
 

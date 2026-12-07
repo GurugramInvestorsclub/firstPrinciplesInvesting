@@ -87,7 +87,7 @@ export function NewDiscussionModal({
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(0, 0, 0, 0.8)",
+        background: "var(--forum-overlay)",
         backdropFilter: "blur(6px)",
         display: "flex",
         alignItems: "center",
@@ -98,7 +98,7 @@ export function NewDiscussionModal({
     >
       <div
         style={{
-          background: "rgba(22, 22, 22, 0.95)",
+          background: "var(--forum-modal-bg)",
           border: `1px solid ${accentColor}44`,
           borderRadius: "14px",
           padding: "28px",
@@ -106,16 +106,16 @@ export function NewDiscussionModal({
           maxWidth: "620px",
           maxHeight: "90vh",
           overflowY: "auto",
-          boxShadow: "0 10px 40px rgba(0,0,0,0.5)",
+          boxShadow: "var(--forum-modal-shadow)",
         }}
       >
         {/* Modal Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
           <div>
-            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", margin: 0, letterSpacing: "-0.01em" }}>
+            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "var(--forum-text)", margin: 0, letterSpacing: "-0.01em" }}>
               Start a Discussion
             </h2>
-            <p style={{ color: "rgba(255, 255, 255, 0.5)", fontSize: "13px", margin: "4px 0 0 0" }}>
+            <p style={{ color: "var(--forum-text-muted)", fontSize: "13px", margin: "4px 0 0 0" }}>
               Share research, analyze companies, or post a question for the {forumType === "SUPER_30" ? "Super 30 cohort" : "Insights community"}.
             </p>
           </div>
@@ -123,14 +123,13 @@ export function NewDiscussionModal({
           <button
             onClick={onClose}
             style={{
-              background: "rgba(255, 255, 255, 0.06)",
+              background: "var(--forum-pill-bg)",
               border: "none",
-              color: "rgba(255, 255, 255, 0.6)",
               borderRadius: "6px",
               padding: "6px",
               cursor: "pointer",
             }}
-            className="hover:text-white"
+            className="forum-link-muted"
           >
             <X style={{ width: "18px", height: "18px" }} />
           </button>
@@ -161,7 +160,7 @@ export function NewDiscussionModal({
           {/* Grid: Company Name + Discussion Type */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "rgba(255, 255, 255, 0.8)", marginBottom: "6px" }}>
+              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--forum-text-body)", marginBottom: "6px" }}>
                 Company Name (Optional)
               </label>
               <input
@@ -173,17 +172,18 @@ export function NewDiscussionModal({
                   width: "100%",
                   padding: "9px 12px",
                   borderRadius: "6px",
-                  background: "rgba(0, 0, 0, 0.4)",
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  color: "#ffffff",
+                  background: "var(--forum-input-bg)",
+                  border: "1px solid var(--forum-border-strong)",
+                  color: "var(--forum-text)",
                   fontSize: "13px",
                   outline: "none",
                 }}
+                className="forum-input"
               />
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "rgba(255, 255, 255, 0.8)", marginBottom: "6px" }}>
+              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--forum-text-body)", marginBottom: "6px" }}>
                 Discussion Type
               </label>
               <select
@@ -193,16 +193,16 @@ export function NewDiscussionModal({
                   width: "100%",
                   padding: "9px 12px",
                   borderRadius: "6px",
-                  background: "rgba(0, 0, 0, 0.4)",
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  color: "#ffffff",
+                  background: "var(--forum-input-bg)",
+                  border: "1px solid var(--forum-border-strong)",
+                  color: "var(--forum-text)",
                   fontSize: "13px",
                   outline: "none",
                   cursor: "pointer",
                 }}
               >
                 {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat} style={{ background: "#1a1a1a", color: "#fff" }}>
+                  <option key={cat} value={cat} style={{ background: "var(--forum-option-bg)", color: "var(--forum-text)" }}>
                     {cat}
                   </option>
                 ))}
@@ -212,7 +212,7 @@ export function NewDiscussionModal({
 
           {/* Title */}
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "rgba(255, 255, 255, 0.8)", marginBottom: "6px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--forum-text-body)", marginBottom: "6px" }}>
               Discussion Title *
             </label>
             <input
@@ -225,18 +225,19 @@ export function NewDiscussionModal({
                 width: "100%",
                 padding: "10px 12px",
                 borderRadius: "6px",
-                background: "rgba(0, 0, 0, 0.4)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "#ffffff",
+                background: "var(--forum-input-bg)",
+                border: "1px solid var(--forum-border-strong)",
+                color: "var(--forum-text)",
                 fontSize: "14px",
                 outline: "none",
               }}
+              className="forum-input"
             />
           </div>
 
           {/* Content */}
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "rgba(255, 255, 255, 0.8)", marginBottom: "6px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--forum-text-body)", marginBottom: "6px" }}>
               Your Analysis / Research Thesis *
             </label>
             <textarea
@@ -249,20 +250,21 @@ export function NewDiscussionModal({
                 width: "100%",
                 padding: "10px 12px",
                 borderRadius: "6px",
-                background: "rgba(0, 0, 0, 0.4)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "#ffffff",
+                background: "var(--forum-input-bg)",
+                border: "1px solid var(--forum-border-strong)",
+                color: "var(--forum-text)",
                 fontSize: "13.5px",
                 outline: "none",
                 resize: "vertical",
                 lineHeight: "1.5",
               }}
+              className="forum-input"
             />
           </div>
 
           {/* Tags */}
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "rgba(255, 255, 255, 0.8)", marginBottom: "6px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--forum-text-body)", marginBottom: "6px" }}>
               Tags (Optional, comma-separated)
             </label>
             <input
@@ -274,12 +276,13 @@ export function NewDiscussionModal({
                 width: "100%",
                 padding: "9px 12px",
                 borderRadius: "6px",
-                background: "rgba(0, 0, 0, 0.4)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "#ffffff",
+                background: "var(--forum-input-bg)",
+                border: "1px solid var(--forum-border-strong)",
+                color: "var(--forum-text)",
                 fontSize: "13px",
                 outline: "none",
               }}
+              className="forum-input"
             />
           </div>
 
@@ -292,11 +295,11 @@ export function NewDiscussionModal({
                 padding: "9px 16px",
                 borderRadius: "6px",
                 background: "transparent",
-                color: "rgba(255, 255, 255, 0.6)",
                 border: "none",
                 fontSize: "13px",
                 cursor: "pointer",
               }}
+              className="forum-link-muted"
             >
               Cancel
             </button>

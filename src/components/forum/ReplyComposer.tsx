@@ -18,12 +18,12 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
       return (
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.75)",
-            border: "1px solid rgba(239, 68, 68, 0.2)",
+            background: "var(--forum-surface)",
+            border: "1px solid rgba(239, 68, 68, 0.25)",
             borderRadius: "10px",
             padding: "20px",
             textAlign: "center",
-            color: "rgba(239, 68, 68, 0.8)",
+            color: "#ef4444",
             fontSize: "13px",
             fontWeight: 600,
           }}
@@ -62,10 +62,11 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
     return (
       <div
         style={{
-          background: "rgba(22, 22, 22, 0.85)",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
+          background: "var(--forum-surface)",
+          border: "1px solid var(--forum-border)",
           borderRadius: "12px",
           padding: "24px",
+          boxShadow: "var(--forum-shadow)",
         }}
       >
         <div style={{ marginBottom: "12px" }}>
@@ -81,7 +82,7 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
           >
             JOIN THE DISCUSSION
           </h3>
-          <p style={{ fontSize: "13px", color: "rgba(255, 255, 255, 0.5)", margin: "4px 0 0 0" }}>
+          <p style={{ fontSize: "13px", color: "var(--forum-text-muted)", margin: "4px 0 0 0" }}>
             Share your analysis, ask a question, or challenge an idea.
           </p>
         </div>
@@ -139,15 +140,16 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
               width: "100%",
               padding: "12px 14px",
               borderRadius: "8px",
-              background: "rgba(0, 0, 0, 0.4)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              color: "#ffffff",
+              background: "var(--forum-input-bg)",
+              border: "1px solid var(--forum-border-strong)",
+              color: "var(--forum-text)",
               fontSize: "14px",
               outline: "none",
               resize: "vertical",
               lineHeight: "1.5",
               minHeight: "90px",
             }}
+            className="forum-input"
           />
 
           <div
@@ -157,7 +159,7 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
               justifyContent: "space-between",
               marginTop: "12px",
               fontSize: "12px",
-              color: "rgba(255, 255, 255, 0.4)",
+              color: "var(--forum-text-subtle)",
             }}
           >
             <span>Markdown supported · Ctrl+Enter to submit</span>

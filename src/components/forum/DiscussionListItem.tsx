@@ -60,15 +60,15 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
       href={`${basePath}/${topic.slug}`}
       style={{
         display: "block",
-        background: "rgba(22, 22, 22, 0.75)",
-        border: topic.isPinned ? `1px solid ${accentColor}44` : "1px solid rgba(255, 255, 255, 0.07)",
+        background: "var(--forum-surface)",
+        border: topic.isPinned ? `1px solid ${accentColor}44` : "1px solid var(--forum-border)",
         borderRadius: "10px",
         padding: "16px 20px",
         textDecoration: "none",
-        color: "#ffffff",
-        transition: "all 0.15s ease",
+        color: "var(--forum-text)",
+        boxShadow: "var(--forum-shadow)",
       }}
-      className="hover:border-white/20 hover:bg-white/[0.03]"
+      className="forum-card-interactive"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
         {/* Row 1: Company Header & Badges */}
@@ -90,8 +90,8 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
               <span
                 style={{
                   fontSize: "11px",
-                  color: "rgba(255, 255, 255, 0.45)",
-                  background: "rgba(255, 255, 255, 0.05)",
+                  color: "var(--forum-pill-text)",
+                  background: "var(--forum-pill-bg)",
                   padding: "1px 6px",
                   borderRadius: "4px",
                 }}
@@ -144,7 +144,7 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
           style={{
             fontSize: "15.5px",
             fontWeight: 700,
-            color: "#ffffff",
+            color: "var(--forum-text)",
             margin: "2px 0 4px 0",
             letterSpacing: "-0.01em",
             lineHeight: "1.4",
@@ -162,13 +162,13 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
             flexWrap: "wrap",
             gap: "12px",
             fontSize: "12.5px",
-            color: "rgba(255, 255, 255, 0.5)",
+            color: "var(--forum-text-muted)",
             marginTop: "2px",
           }}
         >
           {/* Author & Date */}
           <div>
-            <span style={{ color: "rgba(255, 255, 255, 0.85)", fontWeight: 500 }}>
+            <span style={{ color: "var(--forum-text-body)", fontWeight: 500 }}>
               {topic.author.name || "Member"}
             </span>{" "}
             · <span>{formattedDate}</span>
@@ -178,12 +178,12 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <MessageSquare style={{ width: "13px", height: "13px" }} />
-              <strong style={{ color: "rgba(255,255,255,0.8)" }}>{topic.repliesCount}</strong> replies
+              <strong style={{ color: "var(--forum-text-body)" }}>{topic.repliesCount}</strong> replies
             </span>
 
             <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <Users style={{ width: "13px", height: "13px" }} />
-              <strong style={{ color: "rgba(255,255,255,0.8)" }}>{topic.contributorsCount || 1}</strong> contributors
+              <strong style={{ color: "var(--forum-text-body)" }}>{topic.contributorsCount || 1}</strong> contributors
             </span>
 
             <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
@@ -201,9 +201,9 @@ export function DiscussionListItem({ topic, basePath, accentColor = "var(--gold,
                 key={idx}
                 style={{
                   fontSize: "11px",
-                  color: "rgba(255, 255, 255, 0.45)",
-                  background: "rgba(255, 255, 255, 0.04)",
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
+                  color: "var(--forum-pill-text)",
+                  background: "var(--forum-pill-bg)",
+                  border: "1px solid var(--forum-border)",
                   padding: "1px 6px",
                   borderRadius: "4px",
                 }}

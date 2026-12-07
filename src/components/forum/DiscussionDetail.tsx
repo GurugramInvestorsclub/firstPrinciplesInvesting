@@ -79,12 +79,11 @@ export function DiscussionDetail({
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            color: "rgba(255, 255, 255, 0.5)",
             textDecoration: "none",
             fontSize: "13px",
             fontWeight: 500,
           }}
-          className="hover:text-white"
+          className="forum-link-muted"
         >
           <ArrowLeft style={{ width: "15px", height: "15px" }} /> {backLabel}
         </Link>
@@ -105,7 +104,7 @@ export function DiscussionDetail({
             {companyLabel}
           </span>
           {topic.category && (
-            <span style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.45)", background: "rgba(255, 255, 255, 0.05)", padding: "1px 6px", borderRadius: "4px" }}>
+            <span style={{ fontSize: "11px", color: "var(--forum-pill-text)", background: "var(--forum-pill-bg)", padding: "1px 6px", borderRadius: "4px" }}>
               {topic.category}
             </span>
           )}
@@ -115,7 +114,7 @@ export function DiscussionDetail({
           style={{
             fontSize: "26px",
             fontWeight: 800,
-            color: "#ffffff",
+            color: "var(--forum-text)",
             margin: "0 0 10px 0",
             letterSpacing: "-0.02em",
             lineHeight: "1.35",
@@ -124,9 +123,9 @@ export function DiscussionDetail({
           {topic.title}
         </h1>
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", fontSize: "13px", color: "rgba(255, 255, 255, 0.5)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", fontSize: "13px", color: "var(--forum-text-muted)" }}>
           <div>
-            Started by <strong style={{ color: "#ffffff" }}>{topic.author.name || "Member"}</strong> · {formattedDate}
+            Started by <strong style={{ color: "var(--forum-text)" }}>{topic.author.name || "Member"}</strong> · {formattedDate}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
@@ -150,9 +149,9 @@ export function DiscussionDetail({
                 key={idx}
                 style={{
                   fontSize: "11px",
-                  color: "rgba(255, 255, 255, 0.45)",
-                  background: "rgba(255, 255, 255, 0.04)",
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
+                  color: "var(--forum-pill-text)",
+                  background: "var(--forum-pill-bg)",
+                  border: "1px solid var(--forum-border)",
                   padding: "1px 6px",
                   borderRadius: "4px",
                 }}
@@ -166,16 +165,17 @@ export function DiscussionDetail({
 
       {/* ORIGINAL DISCUSSION SECTION */}
       <div>
-        <div style={{ fontSize: "11px", fontWeight: 800, color: "rgba(255,255,255,0.4)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "10px" }}>
+        <div style={{ fontSize: "11px", fontWeight: 800, color: "var(--forum-text-subtle)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "10px" }}>
           ORIGINAL DISCUSSION
         </div>
 
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.85)",
+            background: "var(--forum-surface)",
             border: `1px solid ${accentColor}33`,
             borderRadius: "12px",
             padding: "24px",
+            boxShadow: "var(--forum-shadow)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
@@ -183,10 +183,10 @@ export function DiscussionDetail({
               {(topic.author.name || "M")[0].toUpperCase()}
             </div>
             <div>
-              <div style={{ color: "#ffffff", fontWeight: 700, fontSize: "14px" }}>
+              <div style={{ color: "var(--forum-text)", fontWeight: 700, fontSize: "14px" }}>
                 {topic.author.name || "Member"}
               </div>
-              <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.45)" }}>
+              <div style={{ fontSize: "11px", color: "var(--forum-text-subtle)" }}>
                 {memberBadge}
               </div>
             </div>
@@ -195,7 +195,7 @@ export function DiscussionDetail({
           <div
             style={{
               fontSize: "15px",
-              color: "rgba(255, 255, 255, 0.92)",
+              color: "var(--forum-text-body)",
               lineHeight: "1.65",
               whiteSpace: "pre-wrap",
             }}
@@ -207,19 +207,19 @@ export function DiscussionDetail({
 
       {/* REPLIES SECTION */}
       <div>
-        <div style={{ fontSize: "11px", fontWeight: 800, color: "rgba(255,255,255,0.4)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "12px" }}>
+        <div style={{ fontSize: "11px", fontWeight: 800, color: "var(--forum-text-subtle)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: "12px" }}>
           DISCUSSION ({topic.posts.length} {topic.posts.length === 1 ? "reply" : "replies"})
         </div>
 
         {topic.posts.length === 0 ? (
           <div
             style={{
-              background: "rgba(22, 22, 22, 0.6)",
-              border: "1px solid rgba(255, 255, 255, 0.06)",
+              background: "var(--forum-surface-subtle)",
+              border: "1px solid var(--forum-border)",
               borderRadius: "10px",
               padding: "24px",
               textAlign: "center",
-              color: "rgba(255, 255, 255, 0.45)",
+              color: "var(--forum-text-subtle)",
               fontSize: "13px",
             }}
           >

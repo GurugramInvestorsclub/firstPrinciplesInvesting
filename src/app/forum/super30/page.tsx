@@ -109,13 +109,14 @@ export default function Super30ForumPage() {
       {!loading && authorized === false && (
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.85)",
-            border: "1px solid rgba(245, 184, 0, 0.3)",
+            background: "var(--forum-surface)",
+            border: "1px solid rgba(245, 184, 0, 0.35)",
             borderRadius: "14px",
             padding: "48px 32px",
             textAlign: "center",
             maxWidth: "500px",
             margin: "0 auto",
+            boxShadow: "var(--forum-shadow)",
           }}
         >
           <div
@@ -134,11 +135,11 @@ export default function Super30ForumPage() {
             <Key style={{ width: "26px", height: "26px" }} />
           </div>
 
-          <h2 style={{ fontSize: "22px", fontWeight: 800, color: "#ffffff", margin: "0 0 10px 0" }}>
+          <h2 style={{ fontSize: "22px", fontWeight: 800, color: "var(--forum-text)", margin: "0 0 10px 0" }}>
             Unlock Super 30 Forum
           </h2>
 
-          <p style={{ color: "rgba(255, 255, 255, 0.65)", fontSize: "14px", margin: "0 0 24px 0", lineHeight: "1.6" }}>
+          <p style={{ color: "var(--forum-text-muted)", fontSize: "14px", margin: "0 0 24px 0", lineHeight: "1.6" }}>
             {requiresAuth
               ? "Please log in to your account to redeem your Super 30 Passcode."
               : "Enter your Super 30 invitation passcode to unlock private cohort forum access."}
@@ -186,14 +187,15 @@ export default function Super30ForumPage() {
                   width: "100%",
                   padding: "11px 14px",
                   borderRadius: "8px",
-                  background: "rgba(0,0,0,0.5)",
-                  border: "1px solid rgba(245, 184, 0, 0.3)",
-                  color: "#ffffff",
+                  background: "var(--forum-input-bg)",
+                  border: "1px solid rgba(245, 184, 0, 0.45)",
+                  color: "var(--forum-text)",
                   fontSize: "14.5px",
                   textAlign: "center",
                   letterSpacing: "0.05em",
                   fontWeight: 700,
                 }}
+                className="forum-input"
               />
 
               <button

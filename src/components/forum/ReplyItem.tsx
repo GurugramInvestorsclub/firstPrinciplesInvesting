@@ -43,13 +43,14 @@ export function ReplyItem({
   return (
     <div
       style={{
-        background: "rgba(22, 22, 22, 0.75)",
-        border: "1px solid rgba(255, 255, 255, 0.07)",
+        background: "var(--forum-surface)",
+        border: "1px solid var(--forum-border)",
         borderRadius: "10px",
         padding: "18px 20px",
         display: "flex",
         flexDirection: "column",
         gap: "12px",
+        boxShadow: "var(--forum-shadow)",
       }}
     >
       {/* Reply Header: Author Avatar, Name, Badge, Date */}
@@ -74,7 +75,7 @@ export function ReplyItem({
 
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ color: "#ffffff", fontWeight: 700, fontSize: "13.5px" }}>
+              <span style={{ color: "var(--forum-text)", fontWeight: 700, fontSize: "13.5px" }}>
                 {authorName}
               </span>
               <span
@@ -82,8 +83,8 @@ export function ReplyItem({
                   fontSize: "11px",
                   padding: "1px 6px",
                   borderRadius: "4px",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  color: "rgba(255, 255, 255, 0.5)",
+                  background: "var(--forum-pill-bg)",
+                  color: "var(--forum-pill-text)",
                 }}
               >
                 {memberBadge}
@@ -92,7 +93,7 @@ export function ReplyItem({
           </div>
         </div>
 
-        <span style={{ fontSize: "12px", color: "rgba(255, 255, 255, 0.45)" }}>
+        <span style={{ fontSize: "12px", color: "var(--forum-text-subtle)" }}>
           {formattedDate}
         </span>
       </div>
@@ -101,7 +102,7 @@ export function ReplyItem({
       <div
         style={{
           fontSize: "14px",
-          color: "rgba(255, 255, 255, 0.88)",
+          color: "var(--forum-text-body)",
           lineHeight: "1.6",
           whiteSpace: "pre-wrap",
         }}
@@ -120,14 +121,12 @@ export function ReplyItem({
               gap: "4px",
               background: "none",
               border: "none",
-              color: "rgba(255, 255, 255, 0.5)",
               fontSize: "12px",
               fontWeight: 600,
               cursor: "pointer",
               padding: 0,
-              transition: "color 0.15s ease",
             }}
-            className="hover:text-white"
+            className="forum-link-muted"
           >
             <ReplyIcon style={{ width: "13px", height: "13px" }} /> Reply
           </button>
@@ -142,14 +141,12 @@ export function ReplyItem({
               gap: "4px",
               background: "none",
               border: "none",
-              color: "rgba(255, 255, 255, 0.5)",
               fontSize: "12px",
               fontWeight: 600,
               cursor: "pointer",
               padding: 0,
-              transition: "color 0.15s ease",
             }}
-            className="hover:text-white"
+            className="forum-link-muted"
           >
             <Quote style={{ width: "13px", height: "13px" }} /> Quote
           </button>

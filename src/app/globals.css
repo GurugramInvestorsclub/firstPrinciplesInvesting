@@ -816,3 +816,77 @@
   margin-bottom: 0.375rem !important;
   padding-left: 0.25rem !important;
 }
+
+/* ─── Forum Light & Dark Theme Tokens ─── */
+.forum-theme-light {
+  --forum-bg: #FAF9F6;
+  --forum-surface: #ffffff;
+  --forum-surface-subtle: #f8fafc;
+  --forum-surface-hover: #f1f5f9;
+  --forum-input-bg: #ffffff;
+  --forum-modal-bg: #ffffff;
+  --forum-border: #e2e8f0;
+  --forum-border-strong: #cbd5e1;
+  --forum-text: #0f172a;
+  --forum-text-body: #1e293b;
+  --forum-text-muted: #475569;
+  --forum-text-subtle: #64748b;
+  --forum-pill-bg: #f1f5f9;
+  --forum-pill-text: #475569;
+  --forum-skeleton: #e2e8f0;
+  --forum-skeleton-subtle: #f1f5f9;
+  --forum-overlay: rgba(15, 23, 42, 0.45);
+  --forum-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --forum-modal-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+  --forum-option-bg: #ffffff;
+}
+
+.forum-theme-dark {
+  --forum-bg: #0d0d0d;
+  --forum-surface: rgba(22, 22, 22, 0.85);
+  --forum-surface-subtle: rgba(22, 22, 22, 0.6);
+  --forum-surface-hover: rgba(255, 255, 255, 0.04);
+  --forum-input-bg: rgba(0, 0, 0, 0.4);
+  --forum-modal-bg: rgba(22, 22, 22, 0.96);
+  --forum-border: rgba(255, 255, 255, 0.08);
+  --forum-border-strong: rgba(255, 255, 255, 0.16);
+  --forum-text: #ffffff;
+  --forum-text-body: rgba(255, 255, 255, 0.9);
+  --forum-text-muted: rgba(255, 255, 255, 0.6);
+  --forum-text-subtle: rgba(255, 255, 255, 0.45);
+  --forum-pill-bg: rgba(255, 255, 255, 0.05);
+  --forum-pill-text: rgba(255, 255, 255, 0.65);
+  --forum-skeleton: rgba(255, 255, 255, 0.08);
+  --forum-skeleton-subtle: rgba(255, 255, 255, 0.05);
+  --forum-overlay: rgba(0, 0, 0, 0.8);
+  --forum-shadow: none;
+  --forum-modal-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  --forum-option-bg: #1a1a1a;
+}
+
+.forum-link-muted {
+  color: var(--forum-text-muted);
+  transition: color 0.15s ease;
+}
+
+.forum-link-muted:hover {
+  color: var(--forum-text);
+}
+
+.forum-card-interactive {
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.forum-card-interactive:hover {
+  border-color: var(--forum-border-strong) !important;
+  background: var(--forum-surface-hover) !important;
+}
+
+.forum-input::placeholder {
+  color: var(--forum-text-subtle);
+}
+
+.forum-pill-btn:hover {
+  color: var(--forum-text) !important;
+  background: var(--forum-surface-hover) !important;
+}

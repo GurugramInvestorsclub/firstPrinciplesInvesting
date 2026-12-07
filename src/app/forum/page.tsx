@@ -37,7 +37,7 @@ export default function ForumHubPage() {
             fontWeight: 800,
             letterSpacing: "-0.03em",
             margin: 0,
-            color: "#ffffff",
+            color: "var(--forum-text)",
           }}
         >
           Community Forums
@@ -45,7 +45,7 @@ export default function ForumHubPage() {
         <p
           style={{
             fontSize: "15px",
-            color: "rgba(255, 255, 255, 0.6)",
+            color: "var(--forum-text-muted)",
             maxWidth: "580px",
             margin: "10px auto 0",
             lineHeight: "1.6",
@@ -60,13 +60,14 @@ export default function ForumHubPage() {
         {/* Card 1: Super 30 Forum */}
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.85)",
-            border: "1px solid rgba(245, 184, 0, 0.3)",
+            background: "var(--forum-surface)",
+            border: "1px solid rgba(245, 184, 0, 0.35)",
             borderRadius: "14px",
             padding: "28px",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
+            boxShadow: "var(--forum-shadow)",
           }}
         >
           <div>
@@ -99,10 +100,10 @@ export default function ForumHubPage() {
               </span>
             </div>
 
-            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", margin: 0, letterSpacing: "-0.01em" }}>
+            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "var(--forum-text)", margin: 0, letterSpacing: "-0.01em" }}>
               SUPER 30 FORUM
             </h2>
-            <p style={{ color: "rgba(255, 255, 255, 0.6)", fontSize: "13.5px", marginTop: "8px", lineHeight: "1.55" }}>
+            <p style={{ color: "var(--forum-text-muted)", fontSize: "13.5px", marginTop: "8px", lineHeight: "1.55" }}>
               Discuss businesses, sectors, earnings and investment ideas with the Super 30 cohort.
             </p>
           </div>
@@ -133,13 +134,14 @@ export default function ForumHubPage() {
         {/* Card 2: Subscribers Forum */}
         <div
           style={{
-            background: "rgba(22, 22, 22, 0.85)",
-            border: "1px solid rgba(16, 185, 129, 0.3)",
+            background: "var(--forum-surface)",
+            border: "1px solid rgba(16, 185, 129, 0.35)",
             borderRadius: "14px",
             padding: "28px",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
+            boxShadow: "var(--forum-shadow)",
           }}
         >
           <div>
@@ -172,10 +174,10 @@ export default function ForumHubPage() {
               </span>
             </div>
 
-            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", margin: 0, letterSpacing: "-0.01em" }}>
+            <h2 style={{ fontSize: "20px", fontWeight: 800, color: "var(--forum-text)", margin: 0, letterSpacing: "-0.01em" }}>
               SUBSCRIBERS FORUM
             </h2>
-            <p style={{ color: "rgba(255, 255, 255, 0.6)", fontSize: "13.5px", marginTop: "8px", lineHeight: "1.55" }}>
+            <p style={{ color: "var(--forum-text-muted)", fontSize: "13.5px", marginTop: "8px", lineHeight: "1.55" }}>
               Exclusive research discussions for FPI Insights members.
             </p>
           </div>

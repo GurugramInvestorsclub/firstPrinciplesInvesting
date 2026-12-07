@@ -29,13 +29,11 @@ export function ForumHeader({
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            color: "rgba(255, 255, 255, 0.5)",
             textDecoration: "none",
             fontSize: "13px",
             fontWeight: 500,
-            transition: "color 0.15s ease",
           }}
-          className="hover:text-white"
+          className="forum-link-muted"
         >
           <ArrowLeft style={{ width: "15px", height: "15px" }} /> Back to Forum Hub
         </Link>
@@ -57,7 +55,7 @@ export function ForumHeader({
               style={{
                 fontSize: "26px",
                 fontWeight: 800,
-                color: "#ffffff",
+                color: "var(--forum-text)",
                 letterSpacing: "0.02em",
                 margin: 0,
                 textTransform: "uppercase",
@@ -84,7 +82,7 @@ export function ForumHeader({
 
           <p
             style={{
-              color: "rgba(255, 255, 255, 0.6)",
+              color: "var(--forum-text-muted)",
               fontSize: "14px",
               margin: 0,
               lineHeight: "1.5",

@@ -38,7 +38,7 @@ export function ForumSearchFilter({
               transform: "translateY(-50%)",
               width: "16px",
               height: "16px",
-              color: "rgba(255, 255, 255, 0.4)",
+              color: "var(--forum-text-subtle)",
             }}
           />
           <input
@@ -50,37 +50,39 @@ export function ForumSearchFilter({
               width: "100%",
               padding: "11px 16px 11px 42px",
               borderRadius: "8px",
-              background: "rgba(26, 26, 26, 0.8)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              color: "#ffffff",
+              background: "var(--forum-input-bg)",
+              border: "1px solid var(--forum-border-strong)",
+              color: "var(--forum-text)",
               fontSize: "13.5px",
               outline: "none",
+              boxShadow: "var(--forum-shadow)",
               transition: "border-color 0.15s ease",
             }}
-            className="focus:border-gold-500/60"
+            className="forum-input focus:border-gold-500/60"
           />
         </div>
 
         {/* Sort Select */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <SlidersHorizontal style={{ width: "14px", height: "14px", color: "rgba(255, 255, 255, 0.4)" }} />
+          <SlidersHorizontal style={{ width: "14px", height: "14px", color: "var(--forum-text-subtle)" }} />
           <select
             value={activeSort}
             onChange={(e) => setActiveSort(e.target.value as SortOption)}
             style={{
               padding: "10px 14px",
               borderRadius: "8px",
-              background: "rgba(26, 26, 26, 0.8)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              color: "rgba(255, 255, 255, 0.85)",
+              background: "var(--forum-input-bg)",
+              border: "1px solid var(--forum-border-strong)",
+              color: "var(--forum-text)",
               fontSize: "13px",
               outline: "none",
+              boxShadow: "var(--forum-shadow)",
               cursor: "pointer",
             }}
           >
-            <option value="recently_active">Recently Active</option>
-            <option value="newest">Newest First</option>
-            <option value="most_discussed">Most Discussed</option>
+            <option value="recently_active" style={{ background: "var(--forum-option-bg)", color: "var(--forum-text)" }}>Recently Active</option>
+            <option value="newest" style={{ background: "var(--forum-option-bg)", color: "var(--forum-text)" }}>Newest First</option>
+            <option value="most_discussed" style={{ background: "var(--forum-option-bg)", color: "var(--forum-text)" }}>Most Discussed</option>
           </select>
         </div>
       </div>
@@ -107,14 +109,14 @@ export function ForumSearchFilter({
                 borderRadius: "6px",
                 fontSize: "12.5px",
                 fontWeight: isActive ? 700 : 500,
-                background: isActive ? `${accentColor}22` : "rgba(255, 255, 255, 0.04)",
-                color: isActive ? accentColor : "rgba(255, 255, 255, 0.65)",
-                border: isActive ? `1px solid ${accentColor}66` : "1px solid rgba(255, 255, 255, 0.08)",
+                background: isActive ? `${accentColor}22` : "var(--forum-surface)",
+                color: isActive ? accentColor : "var(--forum-pill-text)",
+                border: isActive ? `1px solid ${accentColor}66` : "1px solid var(--forum-border)",
                 cursor: "pointer",
                 whiteSpace: "nowrap",
                 transition: "all 0.15s ease",
               }}
-              className="hover:text-white hover:bg-white/10"
+              className={isActive ? "" : "forum-pill-btn"}
             >
               {cat}
             </button>
