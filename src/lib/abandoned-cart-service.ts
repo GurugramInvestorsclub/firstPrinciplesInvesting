@@ -29,11 +29,11 @@ function getPlanPriceInr(planKey?: string | null): number {
     case "YEARLY":
       return 9999
     case "THREE_MONTHLY":
-      return 840
+      return 2100
     case "MONTHLY":
       return 349
     default:
-      return 840
+      return 2100
   }
 }
 

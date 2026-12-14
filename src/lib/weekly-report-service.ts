@@ -279,9 +279,9 @@ function normalizePath(rawUrl: string): string {
 export function getPlanPrice(planKey?: string | null): number {
   switch (planKey?.toUpperCase()) {
     case "YEARLY": return 9999
-    case "THREE_MONTHLY": return 840
+    case "THREE_MONTHLY": return 2100
     case "MONTHLY": return 349
-    default: return 840
+    default: return 2100
   }
 }
 
