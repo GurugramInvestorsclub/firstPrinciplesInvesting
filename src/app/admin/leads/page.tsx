@@ -46,6 +46,7 @@ export default function AdminLeadsPage() {
   const [search, setSearch] = useState("")
   const [selectedSlug, setSelectedSlug] = useState("")
   const [selectedDays, setSelectedDays] = useState("") // "", "today", "7", "30"
+  const [uniqueOnly, setUniqueOnly] = useState(false)
   const [stats, setStats] = useState<LeadsResponseStats>({
     totalSubmissions: 0,
     uniqueEmails: 0,
@@ -65,6 +66,7 @@ export default function AdminLeadsPage() {
       if (search.trim()) params.set("q", search.trim())
       if (selectedSlug) params.set("slug", selectedSlug)
       if (selectedDays) params.set("days", selectedDays)
+      if (uniqueOnly) params.set("unique", "1")
 
       const qs = params.toString()
       const res = await fetch(`/api/admin/leads${qs ? `?${qs}` : ""}`)
@@ -83,7 +85,7 @@ export default function AdminLeadsPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, selectedSlug, selectedDays])
+  }, [search, selectedSlug, selectedDays, uniqueOnly])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -97,13 +99,14 @@ export default function AdminLeadsPage() {
     if (selectedSlug) params.set("slug", selectedSlug)
     if (selectedDays) params.set("days", selectedDays)
     if (search.trim()) params.set("q", search.trim())
+    if (uniqueOnly) params.set("unique", "1")
 
     const qs = params.toString()
     const url = `/api/admin/leads/export${qs ? `?${qs}` : ""}`
 
     const a = document.createElement("a")
     a.href = url
-    a.download = `leads_${selectedSlug || "all"}_${selectedDays || "alltime"}.csv`
+    a.download = `leads_${uniqueOnly ? "unique_" : ""}${selectedSlug || "all"}_${selectedDays || "alltime"}.csv`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -302,6 +305,23 @@ export default function AdminLeadsPage() {
               <span>All Reports</span>
               <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${selectedSlug === "" ? "bg-black/20 text-black" : "bg-white/10 text-white/60"}`}>
                 {stats.totalSubmissions}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setUniqueOnly((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 border ${
+                uniqueOnly
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/50 shadow-sm"
+                  : "bg-white/[0.04] text-white/70 hover:text-white hover:bg-white/[0.08] border-white/10"
+              }`}
+              title="Show only one entry per unique email address (most recent submission)"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Unique Emails Only</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${uniqueOnly ? "bg-emerald-400 text-black" : "bg-white/10 text-white/70"}`}>
+                {stats.uniqueEmails}
               </span>
             </button>
 

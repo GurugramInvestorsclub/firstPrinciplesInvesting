@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     const query = searchParams.get("q")?.trim() || searchParams.get("email")?.trim() || ""
     const slug = searchParams.get("slug")?.trim() || ""
     const days = searchParams.get("days")?.trim() || ""
+    const uniqueOnly = searchParams.get("unique") === "1" || searchParams.get("unique") === "true"
 
     const whereClause: any = {}
 
@@ -86,7 +87,18 @@ export async function GET(request: NextRequest) {
 
     const availableSlugs = Object.keys(slugCounts).sort((a, b) => slugCounts[b] - slugCounts[a])
 
-    const enrichedSubmissions = submissions.map((sub) => ({
+    let filteredSubmissions = submissions
+    if (uniqueOnly) {
+      const seen = new Set<string>()
+      filteredSubmissions = submissions.filter((sub) => {
+        const key = sub.email.trim().toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    }
+
+    const enrichedSubmissions = filteredSubmissions.map((sub) => ({
       ...sub,
       leadMagnetTitle: leadMagnetTitles[sub.slug] || formatSlugToTitle(sub.slug),
     }))

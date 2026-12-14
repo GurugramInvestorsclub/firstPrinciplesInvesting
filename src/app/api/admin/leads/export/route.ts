@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
     const slug = searchParams.get("slug")?.trim() || ""
     const query = searchParams.get("q")?.trim() || searchParams.get("email")?.trim() || ""
     const days = searchParams.get("days")?.trim() || ""
+    const uniqueOnly = searchParams.get("unique") === "1" || searchParams.get("unique") === "true"
 
     const whereClause: any = {}
 
@@ -94,8 +95,19 @@ export async function GET(request: NextRequest) {
       }
     })
 
+    let exportSubmissions = submissions
+    if (uniqueOnly) {
+      const seen = new Set<string>()
+      exportSubmissions = submissions.filter((s) => {
+        const key = s.email.trim().toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    }
+
     const header = "Name,Email,Lead Magnet Title,Resource (Slug),Source,Requested On (IST),Submission ID"
-    const rows = submissions.map((s) => {
+    const rows = exportSubmissions.map((s) => {
       const title = leadMagnetTitles[s.slug] || formatSlugToTitle(s.slug)
       return [
         toSafeCsvCell(s.name),
