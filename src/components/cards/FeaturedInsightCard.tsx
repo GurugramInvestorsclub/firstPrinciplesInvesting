@@ -3,6 +3,7 @@ import Image from "next/image"
 import { ArrowRight, Lock, Unlock, Star } from "lucide-react"
 import { Post } from "@/lib/types"
 import { urlForImage } from "@/lib/sanity.image"
+import { LinkPendingBar, LinkPendingIcon } from "@/components/ui/link-pending"
 
 interface FeaturedInsightCardProps {
     post: Post
@@ -80,6 +81,7 @@ export function FeaturedInsightCard({ post, className, showSubscriberBadge, hasS
                 <h2 className="insight-title text-2xl font-heading font-bold leading-tight tracking-tight transition-colors duration-[250ms] md:text-3xl">
                     <Link href={`/insights/${post.slug.current}`}>
                         {post.title}
+                        <LinkPendingBar />
                     </Link>
                 </h2>
 
@@ -97,7 +99,10 @@ export function FeaturedInsightCard({ post, className, showSubscriberBadge, hasS
                                 ? (hasSubscriptionAccess ? "Read Now" : "Open Teaser")
                                 : "Access Note"}
                         </span>
-                        <ArrowRight className="insight-arrow ml-2 h-4 w-4 transition-transform duration-[250ms]" />
+                        <LinkPendingIcon>
+                            <ArrowRight className="insight-arrow ml-2 h-4 w-4 transition-transform duration-[250ms]" />
+                        </LinkPendingIcon>
+                        <LinkPendingBar />
                     </Link>
                 </div>
             </div>

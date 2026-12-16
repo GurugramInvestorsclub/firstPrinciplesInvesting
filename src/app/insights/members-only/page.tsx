@@ -10,8 +10,9 @@ import { RenewSubscriptionButton } from "@/components/dashboard/RenewSubscriptio
 import { RecordingsCarousel } from "@/components/insights/RecordingsCarousel"
 import { DemergerTrackerCarousel } from "@/components/insights/DemergerTrackerCarousel"
 import { NotesSection } from "@/components/insights/NotesSection"
-import { getDemergerData } from "@/lib/demergers"
-import { getArticleRatingsMap } from "@/app/actions/ratings"
+import { getDemergerData, type DemergerRecord } from "@/lib/demergers"
+import { getCachedArticleRatingsMap } from "@/lib/article-ratings"
+import { Suspense, type ReactNode } from "react"
 import { auth } from "@/auth"
 import Link from "next/link"
 import { groq } from "next-sanity"
@@ -70,12 +71,19 @@ export default async function MembersOnlyArchivePage({
     const paywallReady =
         subscriptionUi.enabled && subscriptionUi.checkoutReady && subscriptionUi.webhookReady
 
-    const [premiumPosts, recordings, notes, demergerData, ratingsMap, insightsMembership] = await Promise.all([
+    // Lower sections start loading now but are streamed in, so they never hold up the research notes.
+    // They are only rendered inside the members branch below, after access has been confirmed.
+    const demergersPromise = settle(getDemergerData().then((data) => data.records))
+    const recordingsPromise = settle(
+        client.fetch<Recording[]>(subscriberRecordingsQuery, { search: search || null }, { next: { revalidate: 60 } })
+    )
+    const notesPromise = settle(
+        client.fetch<any[]>(subscriberNotesQuery, { search: search || null }, { next: { revalidate: 60 } })
+    )
+
+    const [premiumPosts, ratingsMap, insightsMembership] = await Promise.all([
         client.fetch<Post[]>(subscriberPostsQuery, { search: search || null }, { next: { revalidate: 60 } }),
-        client.fetch<Recording[]>(subscriberRecordingsQuery, { search: search || null }, { next: { revalidate: 60 } }),
-        client.fetch<any[]>(subscriberNotesQuery, { search: search || null }, { next: { revalidate: 60 } }),
-        getDemergerData(),
-        getArticleRatingsMap(),
+        getCachedArticleRatingsMap(),
         getCurrentInsightsMembershipForUser(session.user.id),
     ])
 
@@ -84,17 +92,6 @@ export default async function MembersOnlyArchivePage({
     const isPendingRenewal = insightsMembership?.status === "PENDING"
     const isHalted = insightsMembership?.status === "HALTED"
     const isRenewalRequired = isPendingRenewal || isHalted
-
-    const filteredDemergers = demergerData.records.filter((item) => {
-        if (!search) return true
-        const s = search.toLowerCase()
-        return (
-            item.companyName.toLowerCase().includes(s) ||
-            item.demergedEntity.toLowerCase().includes(s) ||
-            (item.symbol && item.symbol.toLowerCase().includes(s)) ||
-            (item.sector && item.sector.toLowerCase().includes(s))
-        )
-    })
 
     return (
         <div className="flex flex-col min-h-screen bg-bg-deep text-text-primary selection:bg-gold/20 selection:text-gold">
@@ -168,7 +165,11 @@ export default async function MembersOnlyArchivePage({
                             </div>
 
                             {/* Demerger Tracker Carousel Preview */}
-                            <DemergerTrackerCarousel records={demergerData.records} isLocked={true} />
+                            <Suspense fallback={<SectionSkeleton />}>
+                                <StreamedSection name="Demerger tracker" promise={demergersPromise}>
+                                    {(records) => <DemergerTrackerCarousel records={records} isLocked={true} />}
+                                </StreamedSection>
+                            </Suspense>
 
                             {/* Locked research notes preview */}
                             <div className="space-y-6">
@@ -195,7 +196,15 @@ export default async function MembersOnlyArchivePage({
                             {search && (
                                 <div className="mb-8">
                                     <div className="text-base text-text-secondary font-sans">
-                                        {resultsSummary(premiumPosts.length, recordings.length, notes.length, filteredDemergers.length, search)}
+                                        <Suspense fallback={<p>Searching&hellip;</p>}>
+                                            <SearchSummary
+                                                postsCount={premiumPosts.length}
+                                                recordingsPromise={recordingsPromise}
+                                                notesPromise={notesPromise}
+                                                demergersPromise={demergersPromise}
+                                                search={search}
+                                            />
+                                        </Suspense>
                                     </div>
                                 </div>
                             )}
@@ -216,13 +225,25 @@ export default async function MembersOnlyArchivePage({
                             </section>
 
                             {/* Section 2: Demerger Tracker Carousel (Members Only) */}
-                            <DemergerTrackerCarousel records={filteredDemergers} />
+                            <Suspense fallback={<SectionSkeleton />}>
+                                <StreamedSection name="Demerger tracker" promise={demergersPromise}>
+                                    {(records) => <DemergerTrackerCarousel records={filterDemergers(records, search)} />}
+                                </StreamedSection>
+                            </Suspense>
 
                             {/* Section 3: Recordings Archive Carousel (Members Only) */}
-                            <RecordingsCarousel recordings={recordings} />
+                            <Suspense fallback={<SectionSkeleton />}>
+                                <StreamedSection name="Recordings" promise={recordingsPromise}>
+                                    {(recordings) => <RecordingsCarousel recordings={recordings} />}
+                                </StreamedSection>
+                            </Suspense>
 
                             {/* Section 4: Notes (Members Only) */}
-                            <NotesSection notes={notes} />
+                            <Suspense fallback={<SectionSkeleton />}>
+                                <StreamedSection name="Notes" promise={notesPromise}>
+                                    {(notes) => <NotesSection notes={notes} />}
+                                </StreamedSection>
+                            </Suspense>
                         </div>
                     )}
                 </div>
@@ -230,6 +251,80 @@ export default async function MembersOnlyArchivePage({
 
             <Footer />
         </div>
+    )
+}
+
+/** Turns a failed load into null, so one broken source cannot take down the whole page. */
+async function settle<T>(promise: Promise<T>): Promise<T | null> {
+    try {
+        return await promise
+    } catch (err) {
+        console.error("Members page section failed to load:", err)
+        return null
+    }
+}
+
+async function StreamedSection<T>({
+    name,
+    promise,
+    children,
+}: {
+    name: string
+    promise: Promise<T | null>
+    children: (data: T) => ReactNode
+}) {
+    const data = await promise
+    if (data === null) {
+        return (
+            <p className="pt-16 border-t border-white/5 text-sm text-text-secondary">
+                {name} could not be loaded. Please refresh the page to try again.
+            </p>
+        )
+    }
+    return children(data)
+}
+
+async function SearchSummary({
+    postsCount,
+    recordingsPromise,
+    notesPromise,
+    demergersPromise,
+    search,
+}: {
+    postsCount: number
+    recordingsPromise: Promise<Recording[] | null>
+    notesPromise: Promise<any[] | null>
+    demergersPromise: Promise<DemergerRecord[] | null>
+    search: string
+}) {
+    const [recordings, notes, demergers] = await Promise.all([recordingsPromise, notesPromise, demergersPromise])
+    return resultsSummary(
+        postsCount,
+        recordings?.length ?? 0,
+        notes?.length ?? 0,
+        filterDemergers(demergers ?? [], search).length,
+        search
+    )
+}
+
+function SectionSkeleton() {
+    return (
+        <div aria-hidden="true" className="pt-16 border-t border-white/5 space-y-8 animate-pulse">
+            <div className="h-11 w-64 rounded-xl bg-white/5" />
+            <div className="h-56 rounded-2xl bg-white/5" />
+        </div>
+    )
+}
+
+function filterDemergers(records: DemergerRecord[], search?: string) {
+    if (!search) return records
+    const s = search.toLowerCase()
+    return records.filter(
+        (item) =>
+            item.companyName.toLowerCase().includes(s) ||
+            item.demergedEntity.toLowerCase().includes(s) ||
+            (item.symbol && item.symbol.toLowerCase().includes(s)) ||
+            (item.sector && item.sector.toLowerCase().includes(s))
     )
 }
 

@@ -380,26 +380,7 @@ export async function getUserGiftEligibility(userId: string): Promise<{
     return { eligible: false, planKey: null, periodStart: null, periodUsed: 0, periodLimit }
   }
 
-  const activeEligibleSub = await prisma.insightsSubscription.findFirst({
-    where: {
-      userId,
-      planKey: { in: ELIGIBLE_PLAN_KEYS },
-      status: {
-        in: [
-          InsightsSubscriptionStatus.ACTIVE,
-          InsightsSubscriptionStatus.CANCEL_REQUESTED,
-          InsightsSubscriptionStatus.PENDING,
-        ],
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      planKey: true,
-      currentStartAt: true,
-      startAt: true,
-      createdAt: true,
-    },
-  })
+  const activeEligibleSub = await findGiftEligibleSubscription(userId)
 
   if (!activeEligibleSub) {
     return { eligible: false, planKey: null, periodStart: null, periodUsed: 0, periodLimit }
@@ -437,6 +418,40 @@ export interface GiftLinkStatusResult {
     expiresAt: string
     isRevoked: boolean
   } | null
+}
+
+/**
+ * Read-only check for whether to show the gift option on an article page.
+ *
+ * The caller must already have confirmed access with userHasInsightsAccess().
+ * This only decides what the share button looks like: the gift API still runs the
+ * full getUserGiftEligibility() check before it reports status or creates a link.
+ */
+export async function memberPlanIncludesGifting(userId: string): Promise<boolean> {
+  return (await findGiftEligibleSubscription(userId)) !== null
+}
+
+function findGiftEligibleSubscription(userId: string) {
+  return prisma.insightsSubscription.findFirst({
+    where: {
+      userId,
+      planKey: { in: ELIGIBLE_PLAN_KEYS },
+      status: {
+        in: [
+          InsightsSubscriptionStatus.ACTIVE,
+          InsightsSubscriptionStatus.CANCEL_REQUESTED,
+          InsightsSubscriptionStatus.PENDING,
+        ],
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      planKey: true,
+      currentStartAt: true,
+      startAt: true,
+      createdAt: true,
+    },
+  })
 }
 
 /**

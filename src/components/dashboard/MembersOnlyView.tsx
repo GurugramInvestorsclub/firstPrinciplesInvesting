@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Search, Clock, ArrowUpDown, Filter, Lock, Unlock, Star } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
+import { LinkPendingBar } from "@/components/ui/link-pending"
 import { urlForImage } from "@/lib/sanity.image"
 import { RecordingsCarousel } from "@/components/insights/RecordingsCarousel"
 import { NotesSection } from "@/components/insights/NotesSection"
@@ -315,6 +316,7 @@ export function MembersOnlyView({
                                         <span className="text-gold">Read Article ↗</span>
                                     </div>
                                 </div>
+                                <LinkPendingBar />
                             </Link>
                         )
                     })}

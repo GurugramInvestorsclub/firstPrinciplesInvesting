@@ -3,6 +3,7 @@ import Image from "next/image"
 import { ArrowRight, Lock, Unlock, Star } from "lucide-react"
 import { Post } from "@/lib/types"
 import { urlForImage } from "@/lib/sanity.image"
+import { LinkPendingBar, LinkPendingIcon } from "@/components/ui/link-pending"
 
 interface InsightCardProps {
     post: Post
@@ -85,6 +86,7 @@ export function InsightCard({ post, showSubscriberBadge, hasSubscriptionAccess, 
                             className="insight-title-link hover:underline underline-offset-4"
                         >
                             {post.title}
+                            <LinkPendingBar />
                         </Link>
                     </h3>
 
@@ -103,7 +105,10 @@ export function InsightCard({ post, showSubscriberBadge, hasSubscriptionAccess, 
                                 ? (hasSubscriptionAccess ? "Read Now" : "Open Teaser")
                                 : "Access Note"}
                         </span>
-                        <ArrowRight className="insight-arrow h-3.5 w-3.5 transition-transform duration-[250ms]" />
+                        <LinkPendingIcon>
+                            <ArrowRight className="insight-arrow h-3.5 w-3.5 transition-transform duration-[250ms]" />
+                        </LinkPendingIcon>
+                        <LinkPendingBar />
                     </Link>
                 </div>
             </div>

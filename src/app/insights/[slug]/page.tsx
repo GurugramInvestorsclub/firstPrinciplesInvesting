@@ -11,6 +11,7 @@ import { InsightsSubscriptionCheckout } from "@/components/insights/InsightsSubs
 import { CommentsSection, CommentType } from "@/components/insights/CommentsSection"
 import { getComments } from "@/app/actions/comments"
 import { getArticleRating } from "@/app/actions/ratings"
+import { Suspense } from "react"
 import { ArticleStarRating } from "@/components/insights/ArticleStarRating"
 import { ShareButton } from "@/components/insights/ShareButton"
 import { CopyProtection } from "@/components/insights/CopyProtection"
@@ -33,7 +34,7 @@ import { cookies } from "next/headers"
 import {
     GIFT_ACCESS_COOKIE_NAME,
     getGiftTokenPreview,
-    getUserGiftEligibility,
+    memberPlanIncludesGifting,
     verifyGiftAccessCookieForSlug,
 } from "@/lib/article-gift-service"
 import {
@@ -66,11 +67,26 @@ export default async function InsightPage({ params, searchParams }: Props) {
 
     const startOfDay = getStartOfTodayKolkata().toISOString()
 
-    // Fetch post, auth session, comments, events, Super30 programs, admin session, and 24h gate status in parallel
-    const [post, session, commentsResult, upcomingEvents, super30Programs, isAdmin, publicGateStatus] = await Promise.all([
+    // The access check only needs the session, so it starts as soon as that is known.
+    const sessionPromise = auth()
+    const accessPromise = sessionPromise.then((currentSession) =>
+        paywallReady && currentSession?.user?.id
+            ? userHasInsightsAccess(currentSession.user.id)
+            : false
+    )
+
+    // Comments and ratings are streamed in after the article.
+    // Both helpers report failures in their result and never reject.
+    const commentsPromise = getComments(slug)
+    const ratingPromise = sessionPromise
+        .catch(() => null)
+        .then((currentSession) => getArticleRating(slug, currentSession?.user?.id))
+
+    // Everything that decides what the reader may see is awaited here, before any content is rendered.
+    const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug }, { next: { revalidate: 60 } }),
-        auth(),
-        getComments(slug),
+        sessionPromise,
+        accessPromise,
         client.fetch<Event[]>(eventsQuery, { startOfDay }, { next: { revalidate: 60 } }),
         client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } }),
         isAdminAuthenticated(),
@@ -78,16 +94,6 @@ export default async function InsightPage({ params, searchParams }: Props) {
     ])
 
     const liveWebinar = upcomingEvents?.[0]
-
-    const [hasSubscriptionAccess, ratingResult] = await Promise.all([
-        paywallReady && session?.user?.id
-            ? userHasInsightsAccess(session.user.id)
-            : Promise.resolve(false),
-        getArticleRating(slug, session?.user?.id),
-    ])
-    const ratingStats = ratingResult.stats
-
-    const initialComments = (commentsResult.success ? commentsResult.comments : []) as CommentType[]
 
     if (!post) {
         notFound()
@@ -104,7 +110,6 @@ export default async function InsightPage({ params, searchParams }: Props) {
     let hasGiftAccess = false
     let giftCreatorFirstName: string | undefined
     let giftPreview: Awaited<ReturnType<typeof getGiftTokenPreview>> | null = null
-    let canGiftArticle = false
     let hasPublicLeadAccess = false
 
     if (isSubscriberOnly && !hasSubscriptionAccess) {
@@ -123,10 +128,9 @@ export default async function InsightPage({ params, searchParams }: Props) {
         if (!hasGiftAccess && publicGateStatus.active) {
             hasPublicLeadAccess = verifyPublicLeadGateCookie(publicGateCookieValue, slug)
         }
-    } else if (isSubscriberOnly && hasSubscriptionAccess && session?.user?.id) {
-        const eligibility = await getUserGiftEligibility(session.user.id)
-        canGiftArticle = eligibility.eligible
     }
+
+    const giftCheckUserId = isSubscriberOnly && hasSubscriptionAccess ? session?.user?.id : undefined
 
     const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess && !hasGiftAccess && !hasPublicLeadAccess
     const previewBody = getPreviewBlocks(post)
@@ -177,7 +181,9 @@ export default async function InsightPage({ params, searchParams }: Props) {
                                 })}` : "Date not available"}
                             </span>
                             <div className="flex items-center gap-3">
-                                <ArticleStarRating postSlug={slug} initialStats={ratingStats} hasAccess={hasSubscriptionAccess} variant="header" />
+                                <Suspense fallback={<div aria-hidden="true" className="h-[26px] w-28 rounded-full border border-gold/20 bg-gold/5 animate-pulse" />}>
+                                    <StreamedRating ratingPromise={ratingPromise} slug={slug} hasAccess={hasSubscriptionAccess} variant="header" />
+                                </Suspense>
                                 <ArticleThemeToggleButton />
                             </div>
                         </div>
@@ -302,29 +308,78 @@ export default async function InsightPage({ params, searchParams }: Props) {
                         <ArticleDisclaimer disclaimer={post.disclaimer} className="mt-6 mb-10" />
 
                         {/* Interactive 5-Star Rating Card */}
-                        <ArticleStarRating 
-                            postSlug={slug} 
-                            initialStats={ratingStats} 
-                            hasAccess={hasSubscriptionAccess} 
-                            variant="interactive" 
-                        />
+                        <Suspense fallback={<div aria-hidden="true" className="my-10 h-36 rounded-2xl border border-gold/20 bg-gold/5 animate-pulse" />}>
+                            <StreamedRating ratingPromise={ratingPromise} slug={slug} hasAccess={hasSubscriptionAccess} variant="interactive" />
+                        </Suspense>
 
-                        <CommentsSection 
-                            postSlug={slug} 
-                            initialComments={initialComments} 
-                            currentUserId={session?.user?.id}
-                        />
+                        <Suspense fallback={<div aria-hidden="true" className="mt-16 h-48 rounded-2xl bg-gold/5 animate-pulse" />}>
+                            <StreamedComments commentsPromise={commentsPromise} slug={slug} currentUserId={session?.user?.id} />
+                        </Suspense>
                     </article>
-                <ShareButton
-                    title={post.title}
-                    text={post.excerpt || ""}
-                    slug={slug}
-                    canGift={canGiftArticle}
-                    publishedAt={post.publishedAt}
-                />
+                {/* Hidden until gifting is known, so an early tap cannot trigger the wrong action */}
+                <Suspense fallback={null}>
+                    <StreamedShareButton post={post} slug={slug} giftCheckUserId={giftCheckUserId} />
+                </Suspense>
             </main>
             <Footer />
         </ArticleThemeWrapper>
+    )
+}
+
+async function StreamedRating({
+    ratingPromise,
+    slug,
+    hasAccess,
+    variant,
+}: {
+    ratingPromise: ReturnType<typeof getArticleRating>
+    slug: string
+    hasAccess: boolean
+    variant: "header" | "interactive"
+}) {
+    const { stats } = await ratingPromise
+    return <ArticleStarRating postSlug={slug} initialStats={stats} hasAccess={hasAccess} variant={variant} />
+}
+
+async function StreamedComments({
+    commentsPromise,
+    slug,
+    currentUserId,
+}: {
+    commentsPromise: ReturnType<typeof getComments>
+    slug: string
+    currentUserId?: string
+}) {
+    const result = await commentsPromise
+    const initialComments = (result.success ? result.comments : []) as CommentType[]
+    return <CommentsSection postSlug={slug} initialComments={initialComments} currentUserId={currentUserId} />
+}
+
+async function StreamedShareButton({
+    post,
+    slug,
+    giftCheckUserId,
+}: {
+    post: Post
+    slug: string
+    giftCheckUserId?: string
+}) {
+    let canGift = false
+    if (giftCheckUserId) {
+        try {
+            canGift = await memberPlanIncludesGifting(giftCheckUserId)
+        } catch (err) {
+            console.error("Failed to check gift eligibility:", err)
+        }
+    }
+    return (
+        <ShareButton
+            title={post.title}
+            text={post.excerpt || ""}
+            slug={slug}
+            canGift={canGift}
+            publishedAt={post.publishedAt}
+        />
     )
 }
 

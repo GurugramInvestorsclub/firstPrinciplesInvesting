@@ -130,6 +130,29 @@
     }
   }
 
+  /* Shown at the top of the screen while a clicked link is loading.
+     The short delay avoids a flash on instant navigations. */
+  .link-pending-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    width: 100%;
+    height: 3px;
+    pointer-events: none;
+    background: #F5B800;
+    box-shadow: 0 0 10px rgba(245, 184, 0, 0.6);
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: link-pending 8s cubic-bezier(0.1, 0.7, 0.2, 1) 100ms forwards;
+  }
+
+  @keyframes link-pending {
+    to {
+      transform: scaleX(0.95);
+    }
+  }
+
   /* Horizontal logo marquee: runs on the compositor (no JS per frame). */
   .animate-marquee-x {
     animation: marquee-x 40s linear infinite;

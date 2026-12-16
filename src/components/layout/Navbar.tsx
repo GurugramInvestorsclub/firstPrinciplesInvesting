@@ -7,6 +7,7 @@ import { useEffect, useState, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Menu, X } from "lucide-react"
 import { useSession } from "next-auth/react"
+import { LinkPendingBar } from "@/components/ui/link-pending"
 
 export function Navbar() {
     const { data: session } = useSession()
@@ -114,6 +115,7 @@ export function Navbar() {
                             )}
                         >
                             {link.label}
+                            <LinkPendingBar />
                         </Link>
                     ))}
                     <Link
@@ -161,6 +163,7 @@ export function Navbar() {
                             )}
                         >
                             {link.label}
+                            <LinkPendingBar />
                         </Link>
                     ))}
                     <div className="h-px bg-white/10 my-2" />
