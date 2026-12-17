@@ -141,6 +141,14 @@ interface DetailedBreakdown {
   renewalRetention?: PastWeekRenewalRetention
   upcomingRenewals?: UpcomingRenewalsData
   trafficTrend30d?: TrafficTrend30d
+  taskSummary?: {
+    todoCount: number
+    inProgressCount: number
+    completedThisWeekCount: number
+    todo: Array<{ id: string; title: string; priority: string; assignee: string | null; dueDate: string | null; completedAt: string | null }>
+    inProgress: Array<{ id: string; title: string; priority: string; assignee: string | null; dueDate: string | null; completedAt: string | null }>
+    completedThisWeek: Array<{ id: string; title: string; priority: string; assignee: string | null; dueDate: string | null; completedAt: string | null }>
+  }
 }
 
 interface ReportItem {
@@ -1676,6 +1684,76 @@ export default function AdminReportsPage() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* WEEKLY EXECUTION & TEAM TASKS SECTION */}
+          {displayReport.detailedBreakdown?.taskSummary && (
+            <div style={cardStyle}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "18px", flexWrap: "wrap", gap: "12px" }}>
+                <div>
+                  <h3 style={{ fontSize: "17px", fontWeight: 700, color: "#fff", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                    <CheckCircle2 style={{ width: "18px", height: "18px", color: "#34d399" }} />
+                    Weekly Execution &amp; Team Tasks
+                  </h3>
+                  <p style={{ color: "rgba(255, 255, 255, 0.6)", fontSize: "13px", margin: "4px 0 0 0" }}>
+                    Pending To-Do, Active tasks, and tasks closed within this report window.
+                  </p>
+                </div>
+
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 600, padding: "5px 10px", borderRadius: "6px", background: "rgba(255,255,255,0.06)", color: "#fff" }}>
+                    To-Do: {displayReport.detailedBreakdown.taskSummary.todoCount}
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, padding: "5px 10px", borderRadius: "6px", background: "rgba(245, 184, 0, 0.14)", color: "var(--gold)" }}>
+                    Active: {displayReport.detailedBreakdown.taskSummary.inProgressCount}
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, padding: "5px 10px", borderRadius: "6px", background: "rgba(16, 185, 129, 0.15)", color: "#34d399" }}>
+                    Closed This Week: {displayReport.detailedBreakdown.taskSummary.completedThisWeekCount}
+                  </span>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
+                {(
+                  [
+                    { title: "To-Do List", items: displayReport.detailedBreakdown.taskSummary.todo, accent: "#cbd5e1", mode: "pending" },
+                    { title: "Active (In Progress)", items: displayReport.detailedBreakdown.taskSummary.inProgress, accent: "var(--gold)", mode: "pending" },
+                    { title: "Closed This Week", items: displayReport.detailedBreakdown.taskSummary.completedThisWeek, accent: "#34d399", mode: "done" },
+                  ] as const
+                ).map((col) => (
+                  <div key={col.title} style={subCardStyle}>
+                    <div style={{ fontSize: "13px", fontWeight: 700, color: col.accent, marginBottom: "10px" }}>
+                      {col.title} ({col.items.length})
+                    </div>
+                    {col.items.length === 0 ? (
+                      <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.4)", fontStyle: "italic" }}>
+                        None in this category.
+                      </div>
+                    ) : (
+                      <ul style={{ margin: 0, paddingLeft: "16px", display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "#fff" }}>
+                        {col.items.map((t) => (
+                          <li key={t.id}>
+                            <div style={{ fontWeight: 600 }}>{t.title}</div>
+                            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.55)", marginTop: "2px" }}>
+                              {[
+                                t.assignee ? `Owner: ${t.assignee}` : null,
+                                col.mode === "done" && t.completedAt
+                                  ? `Closed ${new Date(t.completedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}`
+                                  : t.dueDate
+                                    ? `Due ${new Date(t.dueDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}`
+                                    : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" • ") || "No assignee / due date"}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           )}

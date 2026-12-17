@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "/admin/abandoned-carts", label: "Abandoned Carts" },
   { href: "/admin/analytics", label: "Analytics" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/tasks", label: "Tasks" },
   { href: "/admin/broadcast", label: "Broadcast" },
   { href: "/admin/questions", label: "Questions" },
   { href: "/admin/users", label: "Users" },

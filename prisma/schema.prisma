@@ -666,4 +666,23 @@ model AbandonedCartLog {
   @@map("abandoned_cart_logs")
 }
 
+model AdminTask {
+  id          String    @id @default(cuid())
+  title       String
+  notes       String?
+  status      String    @default("TODO") // "TODO" | "IN_PROGRESS" | "DONE"
+  priority    String    @default("MEDIUM") // "LOW" | "MEDIUM" | "HIGH"
+  assignee    String?
+  dueDate     DateTime? @map("due_date")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([completedAt])
+  @@index([dueDate])
+  @@map("admin_tasks")
+}
+
 

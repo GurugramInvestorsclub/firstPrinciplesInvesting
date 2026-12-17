@@ -287,6 +287,74 @@ export async function sendWeeklyReportEmail(report: ReportData): Promise<boolean
     `
     : ""
 
+  const taskSummary = report.detailedBreakdown?.taskSummary
+  const formatShortDate = (iso?: string | null) => {
+    if (!iso) return null
+    return new Date(iso).toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "numeric",
+      month: "short",
+    })
+  }
+
+  const renderEmailTaskList = (
+    items: Array<{ title: string; assignee: string | null; dueDate: string | null; completedAt: string | null; priority: string }>,
+    emptyText: string,
+    mode: "pending" | "done"
+  ) => {
+    if (!items || items.length === 0) {
+      return `<p style="font-size: 12px; color: #888; margin: 6px 0 12px 0; font-style: italic;">${emptyText}</p>`
+    }
+    return `<ul style="margin: 6px 0 14px 0; padding-left: 18px; font-size: 13px; color: #222; line-height: 1.55;">
+      ${items
+        .map((t) => {
+          const metaParts: string[] = []
+          if (t.assignee) metaParts.push(`Owner: ${t.assignee}`)
+          if (mode === "done" && t.completedAt) {
+            metaParts.push(`Closed ${formatShortDate(t.completedAt)}`)
+          } else if (t.dueDate) {
+            metaParts.push(`Due ${formatShortDate(t.dueDate)}`)
+          }
+          const meta = metaParts.length > 0 ? ` <span style="color: #666; font-size: 11px;">(${metaParts.join(" • ")})</span>` : ""
+          return `<li style="margin-bottom: 4px;"><strong>${t.title}</strong>${meta}</li>`
+        })
+        .join("")}
+    </ul>`
+  }
+
+  const taskSummaryHtml =
+    taskSummary &&
+    (taskSummary.todoCount > 0 || taskSummary.inProgressCount > 0 || taskSummary.completedThisWeekCount > 0)
+      ? `
+      <!-- Weekly Execution & Tasks -->
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin: 24px 0;">
+        <div style="margin-bottom: 12px;">
+          <h3 style="font-size: 15px; font-weight: 700; color: #111; margin: 0;">
+            ✅ Weekly Execution &amp; Team Tasks
+          </h3>
+          <p style="font-size: 12px; color: #475569; margin: 4px 0 0 0; font-weight: 600;">
+            To-Do: ${taskSummary.todoCount} &bull; Active (In Progress): ${taskSummary.inProgressCount} &bull; Closed This Week: ${taskSummary.completedThisWeekCount}
+          </p>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 700; color: #92400e; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 10px;">
+          Active / In Progress (${taskSummary.inProgressCount})
+        </div>
+        ${renderEmailTaskList(taskSummary.inProgress, "No tasks currently active.", "pending")}
+
+        <div style="font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px;">
+          To-Do List (${taskSummary.todoCount})
+        </div>
+        ${renderEmailTaskList(taskSummary.todo, "No pending To-Do tasks.", "pending")}
+
+        <div style="font-size: 12px; font-weight: 700; color: #065f46; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 8px;">
+          Closed This Week (${taskSummary.completedThisWeekCount})
+        </div>
+        ${renderEmailTaskList(taskSummary.completedThisWeek, "No tasks closed during this week.", "done")}
+      </div>
+    `
+      : ""
+
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 680px; margin: 0 auto; padding: 28px; background: #ffffff; color: #1a1a1a;">
       <!-- Header -->
@@ -397,6 +465,8 @@ export async function sendWeeklyReportEmail(report: ReportData): Promise<boolean
       </table>
 
       ${abandonedSectionHtml}
+
+      ${taskSummaryHtml}
 
       <!-- CTA -->
       <div style="text-align: center; margin: 32px 0 20px 0;">

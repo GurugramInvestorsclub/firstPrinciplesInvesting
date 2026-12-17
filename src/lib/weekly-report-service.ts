@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { getTasksForWeeklyReport, WeeklyReportTaskSummary } from "@/lib/admin-tasks-service"
 import { Prisma } from "@prisma/client"
 import { queryPostHogApi } from "@/lib/analytics/server"
 
@@ -114,6 +115,7 @@ export interface DetailedBreakdown {
   renewalRetention?: PastWeekRenewalRetention
   upcomingRenewals?: UpcomingRenewalsData
   trafficTrend30d?: TrafficTrend30d
+  taskSummary?: WeeklyReportTaskSummary
 }
 
 export interface ReportData {
@@ -1208,6 +1210,14 @@ export async function generateReport(options: GenerateReportOptions = {}): Promi
     year
   )
 
+  // 5. Execution & Tasks Snapshot (To-Do, Active, Closed This Week)
+  let taskSummary: WeeklyReportTaskSummary | undefined
+  try {
+    taskSummary = await getTasksForWeeklyReport(start, end)
+  } catch (taskErr) {
+    console.warn("[WeeklyReportService] Task summary fetch warning:", taskErr)
+  }
+
   const detailedBreakdown: DetailedBreakdown = {
     planDistribution,
     cancellations,
@@ -1219,6 +1229,7 @@ export async function generateReport(options: GenerateReportOptions = {}): Promi
     renewalRetention,
     upcomingRenewals: upcomingRenewalsData,
     trafficTrend30d,
+    taskSummary,
   }
 
   const resultPayload: ReportData = {
