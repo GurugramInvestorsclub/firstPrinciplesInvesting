@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { 
     Home, FileText, Layers, Calendar, 
     User, LogOut, Star, Sparkles, BookOpen, GitFork,
-    AlertTriangle, ExternalLink, CreditCard
+    AlertTriangle, ExternalLink, CreditCard, MessageSquare
 } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
@@ -105,6 +105,10 @@ export function ResearchDesk({
             router.push("/demerger-tracker")
             return
         }
+        if (tabId === "forum") {
+            router.push("/forum/subscribers")
+            return
+        }
         setActiveTab(tabId)
         setSelectedId(null)
         window.scrollTo({ top: 0, behavior: "smooth" })
@@ -115,6 +119,7 @@ export function ResearchDesk({
         { id: "members-only", label: "Members Only", icon: Star },
         { id: "demergers", label: "Demerger Tracker", icon: GitFork },
         { id: "events", label: "Events", icon: Calendar },
+        { id: "forum", label: "Forum", icon: MessageSquare },
         { id: "industry-research", label: "Industry Research", icon: Layers, isComingSoon: true },
         { id: "free-research", label: "Free Research", icon: BookOpen }
     ]
