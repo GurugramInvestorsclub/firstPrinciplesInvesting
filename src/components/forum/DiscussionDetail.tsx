@@ -172,14 +172,14 @@ export function DiscussionDetail({
         <div
           style={{
             background: "var(--forum-surface)",
-            border: `1px solid ${accentColor}33`,
+            border: `1px solid color-mix(in srgb, ${accentColor} 22%, transparent)`,
             borderRadius: "12px",
             padding: "24px",
             boxShadow: "var(--forum-shadow)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px" }}>
-            <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: `${accentColor}22`, color: accentColor, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "13px" }}>
+            <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: `color-mix(in srgb, ${accentColor} 15%, transparent)`, color: accentColor, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "13px" }}>
               {(topic.author.name || "M")[0].toUpperCase()}
             </div>
             <div>

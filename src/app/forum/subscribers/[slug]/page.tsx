@@ -58,14 +58,14 @@ export default function SubscriberTopicDetailPage({ params }: { params: Promise<
         <div
           style={{
             background: "var(--forum-surface)",
-            border: "1px solid rgba(16, 185, 129, 0.35)",
+            border: "1px solid var(--forum-accent-border)",
             borderRadius: "14px",
             padding: "48px 32px",
             textAlign: "center",
             boxShadow: "var(--forum-shadow)",
           }}
         >
-          <Crown style={{ width: "32px", height: "32px", color: "#10b981", margin: "0 auto 16px" }} />
+          <Crown style={{ width: "32px", height: "32px", color: "var(--forum-accent)", margin: "0 auto 16px" }} />
           <h2 style={{ fontSize: "22px", fontWeight: 800, color: "var(--forum-text)", margin: "0 0 10px 0" }}>
             Subscribers Membership Required
           </h2>
@@ -78,7 +78,7 @@ export default function SubscriberTopicDetailPage({ params }: { params: Promise<
               display: "inline-flex",
               padding: "12px 24px",
               borderRadius: "8px",
-              background: "#10b981",
+              background: "var(--forum-accent-btn)",
               color: "#000000",
               fontWeight: 700,
               textDecoration: "none",
@@ -96,7 +96,7 @@ export default function SubscriberTopicDetailPage({ params }: { params: Promise<
           backPath="/forum/subscribers"
           backLabel="Back to Subscribers Forum"
           onPostReply={handlePostReply}
-          accentColor="#10b981"
+          accentColor="var(--forum-accent)"
         />
       )}
     </ForumLayout>

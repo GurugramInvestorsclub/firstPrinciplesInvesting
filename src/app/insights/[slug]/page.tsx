@@ -41,6 +41,7 @@ import {
     PUBLIC_LEAD_GATE_COOKIE_NAME,
     verifyPublicLeadGateCookie,
 } from "@/lib/public-lead-gate"
+import { getArticleParagraphSpacingPx } from "@/lib/article-typography-settings"
 
 export const dynamic = "force-dynamic"
 
@@ -82,7 +83,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
         .then((currentSession) => getArticleRating(slug, currentSession?.user?.id))
 
     // Everything that decides what the reader may see is awaited here, before any content is rendered.
-    const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus] = await Promise.all([
+    const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus, paragraphSpacingPx] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug }, { next: { revalidate: 60 } }),
         sessionPromise,
         accessPromise,
@@ -90,6 +91,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
         client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } }),
         isAdminAuthenticated(),
         getPublicLeadGateStatus(slug),
+        getArticleParagraphSpacingPx(),
     ])
 
     if (!post) {
@@ -222,7 +224,10 @@ export default async function InsightPage({ params, searchParams }: Props) {
 
                         {(shouldLockContent ? previewBody : post.body) && (
                             <div className="prose prose-lg dark:prose-invert mx-auto [&>:last-child]:mb-0 text-justify">
-                                <RichText value={shouldLockContent ? previewBody : post.body} />
+                                <RichText
+                                    value={shouldLockContent ? previewBody : post.body}
+                                    paragraphSpacingPx={paragraphSpacingPx}
+                                />
                             </div>
                         )}
 

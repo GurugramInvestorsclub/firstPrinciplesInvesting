@@ -61,7 +61,7 @@ export function ReplyItem({
               width: "30px",
               height: "30px",
               borderRadius: "50%",
-              background: `${accentColor}22`,
+              background: `color-mix(in srgb, ${accentColor} 15%, transparent)`,
               color: accentColor,
               display: "flex",
               alignItems: "center",

@@ -99,7 +99,7 @@ export function NewDiscussionModal({
       <div
         style={{
           background: "var(--forum-modal-bg)",
-          border: `1px solid ${accentColor}44`,
+          border: `1px solid color-mix(in srgb, ${accentColor} 30%, transparent)`,
           borderRadius: "14px",
           padding: "28px",
           width: "100%",
@@ -309,7 +309,7 @@ export function NewDiscussionModal({
               style={{
                 padding: "9px 20px",
                 borderRadius: "6px",
-                background: accentColor,
+                background: "var(--forum-accent-btn, #F5B800)",
                 color: "#000000",
                 fontWeight: 700,
                 fontSize: "13px",

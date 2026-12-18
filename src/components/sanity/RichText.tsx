@@ -103,7 +103,10 @@ function cleanBlocks(value: any) {
     return normalized.slice(0, lastNonEmptyIndex + 1)
 }
 
-const components: PortableTextComponents = {
+const DEFAULT_PARAGRAPH_SPACING_PX = 10
+
+function createComponents(paragraphSpacingPx: number): PortableTextComponents {
+    return {
     types: {
         image: ({ value }: any) => {
             if (!value?.asset?._ref) {
@@ -167,7 +170,14 @@ const components: PortableTextComponents = {
                     </p>
                 )
             }
-            return <p className="leading-relaxed mb-[10px] text-lg last:mb-0 text-justify hyphens-auto [text-justify:inter-word]">{children}</p>
+            return (
+                <p
+                    className="leading-relaxed text-lg last:!mb-0 text-justify hyphens-auto [text-justify:inter-word]"
+                    style={{ marginBottom: `${paragraphSpacingPx}px` }}
+                >
+                    {children}
+                </p>
+            )
         },
     },
     list: {
@@ -210,9 +220,20 @@ const components: PortableTextComponents = {
             )
         },
     },
+    }
 }
 
-export function RichText({ value }: { value: any }) {
+export function RichText({
+    value,
+    paragraphSpacingPx = DEFAULT_PARAGRAPH_SPACING_PX,
+}: {
+    value: any
+    paragraphSpacingPx?: number
+}) {
     const cleanedValue = cleanBlocks(value)
+    const safeSpacing = Number.isFinite(paragraphSpacingPx)
+        ? Math.min(40, Math.max(4, Math.round(paragraphSpacingPx)))
+        : DEFAULT_PARAGRAPH_SPACING_PX
+    const components = createComponents(safeSpacing)
     return <PortableTextReact value={cleanedValue} components={components} />
 }

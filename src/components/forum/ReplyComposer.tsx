@@ -173,7 +173,7 @@ export const ReplyComposer = forwardRef<HTMLTextAreaElement, ReplyComposerProps>
                 gap: "6px",
                 padding: "8px 18px",
                 borderRadius: "6px",
-                background: accentColor,
+                background: "var(--forum-accent-btn, #F5B800)",
                 color: "#000000",
                 fontWeight: 700,
                 fontSize: "13px",

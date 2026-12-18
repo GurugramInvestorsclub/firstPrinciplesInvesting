@@ -135,7 +135,7 @@ export default function ForumHubPage() {
         <div
           style={{
             background: "var(--forum-surface)",
-            border: "1px solid rgba(16, 185, 129, 0.35)",
+            border: "1px solid var(--forum-accent-border)",
             borderRadius: "14px",
             padding: "28px",
             display: "flex",
@@ -151,21 +151,21 @@ export default function ForumHubPage() {
                   width: "42px",
                   height: "42px",
                   borderRadius: "10px",
-                  background: "rgba(16, 185, 129, 0.15)",
+                  background: "var(--forum-accent-soft)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <ShieldCheck style={{ width: "22px", height: "22px", color: "#10b981" }} />
+                <ShieldCheck style={{ width: "22px", height: "22px", color: "var(--forum-accent)" }} />
               </div>
               <span
                 style={{
                   fontSize: "11px",
                   padding: "3px 8px",
                   borderRadius: "4px",
-                  background: "rgba(16, 185, 129, 0.15)",
-                  color: "#10b981",
+                  background: "var(--forum-accent-soft)",
+                  color: "var(--forum-accent)",
                   fontWeight: 700,
                   letterSpacing: "0.05em",
                 }}
@@ -193,7 +193,7 @@ export default function ForumHubPage() {
                 width: "100%",
                 padding: "12px 18px",
                 borderRadius: "8px",
-                background: "#10b981",
+                background: "var(--forum-accent-btn)",
                 color: "#000000",
                 fontWeight: 700,
                 fontSize: "13.5px",

@@ -862,6 +862,10 @@
   --forum-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --forum-modal-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
   --forum-option-bg: #ffffff;
+  --forum-accent: #B45309;
+  --forum-accent-btn: #F5B800;
+  --forum-accent-soft: rgba(245, 184, 0, 0.16);
+  --forum-accent-border: rgba(180, 83, 9, 0.35);
 }
 
 .forum-theme-dark {
@@ -885,6 +889,10 @@
   --forum-shadow: none;
   --forum-modal-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   --forum-option-bg: #1a1a1a;
+  --forum-accent: #F5B800;
+  --forum-accent-btn: #F5B800;
+  --forum-accent-soft: rgba(245, 184, 0, 0.14);
+  --forum-accent-border: rgba(245, 184, 0, 0.35);
 }
 
 .forum-link-muted {

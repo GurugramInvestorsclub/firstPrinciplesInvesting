@@ -24,6 +24,7 @@ import { recordLinkOpenIfHuman, resolveSampleLink } from "@/lib/sample-access/li
 import { SAMPLE_ACCESS_COOKIE_NAME, verifyAccessCookie } from "@/lib/sample-access/tokens"
 import { SampleGateForm } from "./SampleGateForm"
 import { SampleWatermark } from "./SampleWatermark"
+import { getArticleParagraphSpacingPx } from "@/lib/article-typography-settings"
 
 export const dynamic = "force-dynamic"
 
@@ -101,10 +102,11 @@ export default async function SampleReadPage({
         )
     }
 
-    const [post, cookieStore, reqHeaders] = await Promise.all([
+    const [post, cookieStore, reqHeaders, paragraphSpacingPx] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug: link.postSlug }, { cache: "no-store" }),
         cookies(),
         headers(),
+        getArticleParagraphSpacingPx(),
     ])
 
     if (!post || post.approvalStatus === "pending" || post.access !== "subscriber") {
@@ -254,7 +256,7 @@ export default async function SampleReadPage({
                         {isUnlocked && unlockedEmail && <SampleWatermark email={unlockedEmail} />}
                         {visibleBlocks && visibleBlocks.length > 0 && (
                             <div className="prose prose-lg dark:prose-invert mx-auto [&>:last-child]:mb-0 text-justify relative z-[2]">
-                                <RichText value={visibleBlocks} />
+                                <RichText value={visibleBlocks} paragraphSpacingPx={paragraphSpacingPx} />
                             </div>
                         )}
                     </div>

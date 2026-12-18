@@ -59,7 +59,7 @@ export default function SubscribersForumPage() {
         forumName="SUBSCRIBERS FORUM"
         description="Exclusive research discussions for FPI Insights members."
         badgeText="SUBSCRIBERS ONLY"
-        accentColor="#10b981"
+        accentColor="var(--forum-accent)"
         authorized={authorized === true}
         onNewDiscussion={() => setShowCreateModal(true)}
       />
@@ -72,7 +72,7 @@ export default function SubscribersForumPage() {
         <div
           style={{
             background: "var(--forum-surface)",
-            border: "1px solid rgba(16, 185, 129, 0.35)",
+            border: "1px solid var(--forum-accent-border)",
             borderRadius: "14px",
             padding: "48px 32px",
             textAlign: "center",
@@ -84,8 +84,8 @@ export default function SubscribersForumPage() {
               width: "52px",
               height: "52px",
               borderRadius: "50%",
-              background: "rgba(16, 185, 129, 0.15)",
-              color: "#10b981",
+              background: "var(--forum-accent-soft)",
+              color: "var(--forum-accent)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -113,7 +113,7 @@ export default function SubscribersForumPage() {
               gap: "8px",
               padding: "12px 26px",
               borderRadius: "8px",
-              background: "#10b981",
+              background: "var(--forum-accent-btn)",
               color: "#000000",
               fontWeight: 700,
               fontSize: "14px",
@@ -135,14 +135,14 @@ export default function SubscribersForumPage() {
             setActiveCategory={setActiveCategory}
             activeSort={activeSort}
             setActiveSort={setActiveSort}
-            accentColor="#10b981"
+            accentColor="var(--forum-accent)"
           />
 
           {topics.length === 0 ? (
             <ForumEmptyState
               forumName="Subscribers Forum"
               onStartDiscussion={() => setShowCreateModal(true)}
-              accentColor="#10b981"
+              accentColor="var(--forum-accent)"
             />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -151,7 +151,7 @@ export default function SubscribersForumPage() {
                   key={topic.id}
                   topic={topic}
                   basePath="/forum/subscribers"
-                  accentColor="#10b981"
+                  accentColor="var(--forum-accent)"
                 />
               ))}
             </div>
@@ -165,7 +165,7 @@ export default function SubscribersForumPage() {
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSuccess={loadTopics}
-        accentColor="#10b981"
+        accentColor="var(--forum-accent)"
       />
     </ForumLayout>
   )

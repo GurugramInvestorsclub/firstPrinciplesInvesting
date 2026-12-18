@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
-import { Eye, ExternalLink, Sparkles, Loader2, Search, CheckCircle2, ShieldAlert, FileText, Clock, Unlock } from "lucide-react"
+import { Eye, ExternalLink, Sparkles, Loader2, Search, CheckCircle2, ShieldAlert, FileText, Clock, Unlock, SlidersHorizontal } from "lucide-react"
 
 export interface AdminPostItem {
     _id: string
@@ -21,15 +21,24 @@ export interface AdminPostItem {
 interface Props {
     posts: AdminPostItem[]
     initialActiveGates?: Record<string, string>
+    initialParagraphSpacingPx?: number
 }
 
-export function PostsAdminClient({ posts: initialPosts, initialActiveGates = {} }: Props) {
+export function PostsAdminClient({
+    posts: initialPosts,
+    initialActiveGates = {},
+    initialParagraphSpacingPx = 10,
+}: Props) {
     const [posts, setPosts] = useState<AdminPostItem[]>(initialPosts)
     const [activeGates, setActiveGates] = useState<Record<string, string>>(initialActiveGates)
     const [togglingGateSlug, setTogglingGateSlug] = useState<string | null>(null)
     const [search, setSearch] = useState("")
     const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved">("all")
     const [approvingId, setApprovingId] = useState<string | null>(null)
+    const [paragraphSpacingPx, setParagraphSpacingPx] = useState<number>(initialParagraphSpacingPx)
+    const [spacingInput, setSpacingInput] = useState<string>(String(initialParagraphSpacingPx))
+    const [savingSpacing, setSavingSpacing] = useState(false)
+    const [spacingFeedback, setSpacingFeedback] = useState<{ text: string; isError?: boolean } | null>(null)
 
     const pendingCount = posts.filter(p => p.approvalStatus === "pending").length
     const approvedCount = posts.filter(p => p.approvalStatus !== "pending").length
@@ -111,6 +120,39 @@ export function PostsAdminClient({ posts: initialPosts, initialActiveGates = {} 
         }
     }
 
+    const handleSaveParagraphSpacing = async (presetPx?: number) => {
+        const targetPx = presetPx ?? parseInt(spacingInput, 10)
+        if (!Number.isInteger(targetPx) || targetPx < 4 || targetPx > 40) {
+            setSpacingFeedback({ text: "Enter a whole number between 4 and 40 px.", isError: true })
+            return
+        }
+        setSavingSpacing(true)
+        setSpacingFeedback(null)
+        try {
+            const res = await fetch("/api/admin/posts/typography", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paragraphSpacingPx: targetPx }),
+            })
+            const json = await res.json()
+            if (!res.ok || !json.success) {
+                throw new Error(json.error || "Failed to save spacing")
+            }
+            const saved = json.data.paragraphSpacingPx
+            setParagraphSpacingPx(saved)
+            setSpacingInput(String(saved))
+            setSpacingFeedback({ text: `Saved! Articles now use ${saved}px spacing between paragraphs.` })
+            setTimeout(() => setSpacingFeedback(null), 3500)
+        } catch (err) {
+            setSpacingFeedback({
+                text: err instanceof Error ? err.message : "Failed to save spacing",
+                isError: true,
+            })
+        } finally {
+            setSavingSpacing(false)
+        }
+    }
+
     return (
         <div className="space-y-6">
             {/* Header & Stats */}
@@ -156,6 +198,63 @@ export function PostsAdminClient({ posts: initialPosts, initialActiveGates = {} 
                 <div className="p-4 rounded-xl border border-white/10 bg-white/5">
                     <span className="text-xs font-mono text-neutral-400 block">Subscriber-Only</span>
                     <span className="text-2xl font-bold text-white mt-1 block">{subscriberCount}</span>
+                </div>
+            </div>
+
+            {/* Article Paragraph Spacing Control */}
+            <div className="p-4 rounded-xl border border-gold/25 bg-gold/5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                    <SlidersHorizontal className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+                    <div>
+                        <div className="text-sm font-semibold text-white">
+                            Article Paragraph Spacing:{" "}
+                            <span className="text-gold">{paragraphSpacingPx}px</span>
+                        </div>
+                        <p className="text-xs text-neutral-400 mt-0.5">
+                            Controls the vertical gap between normal paragraphs across all Insights articles (allowed range: 4px–40px).
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {[10, 14, 18, 24].map((preset) => (
+                        <button
+                            key={preset}
+                            onClick={() => handleSaveParagraphSpacing(preset)}
+                            disabled={savingSpacing}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer border ${
+                                paragraphSpacingPx === preset
+                                    ? "border-gold bg-gold/20 text-gold"
+                                    : "border-white/15 bg-white/5 text-neutral-300 hover:text-white"
+                            }`}
+                        >
+                            {preset}px{preset === 10 ? " (Default)" : ""}
+                        </button>
+                    ))}
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="number"
+                            min={4}
+                            max={40}
+                            value={spacingInput}
+                            onChange={(e) => setSpacingInput(e.target.value)}
+                            aria-label="Custom paragraph spacing in pixels"
+                            className="w-16 px-2.5 py-1.5 rounded-lg border border-white/15 bg-black/40 text-white text-xs font-mono text-center focus:border-gold focus:outline-none"
+                        />
+                        <span className="text-xs font-mono text-neutral-400">px</span>
+                    </div>
+                    <button
+                        onClick={() => handleSaveParagraphSpacing()}
+                        disabled={savingSpacing}
+                        className="px-3.5 py-1.5 rounded-lg bg-gold hover:bg-[#E0A800] text-black text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                        {savingSpacing ? "Saving..." : "Save"}
+                    </button>
+                    {spacingFeedback && (
+                        <span className={`text-xs font-medium ${spacingFeedback.isError ? "text-red-400" : "text-emerald-400"}`}>
+                            {spacingFeedback.text}
+                        </span>
+                    )}
                 </div>
             </div>
 
