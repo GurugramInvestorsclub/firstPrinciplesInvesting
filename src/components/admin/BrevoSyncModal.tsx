@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { RefreshCw, CheckCircle2, AlertCircle, Users, X, ChevronDown, ShieldCheck, UserCheck, FileDown } from "lucide-react"
+import { RefreshCw, CheckCircle2, AlertCircle, Users, X, ChevronDown, ShieldCheck, UserCheck, FileDown, UserX } from "lucide-react"
 
 interface BrevoListSummary {
   id: number
@@ -17,12 +17,14 @@ interface ListStatusData {
   activeCountInDb?: number
   registeredCountInDb?: number
   leadsCountInDb?: number
+  cancelledCountInDb?: number
 }
 
 interface BrevoSyncStatusPayload {
   members: ListStatusData
   registeredUsers: ListStatusData
   leads: ListStatusData
+  cancelledSubscribers: ListStatusData
   availableLists: BrevoListSummary[]
 }
 
@@ -45,7 +47,7 @@ interface BrevoSyncModalProps {
   isOpen: boolean
   onClose: () => void
   onSyncComplete?: () => void
-  initialTab?: "members" | "registered_users" | "leads"
+  initialTab?: "members" | "registered_users" | "leads" | "cancelled_subscribers"
 }
 
 export default function BrevoSyncModal({
@@ -54,7 +56,7 @@ export default function BrevoSyncModal({
   onSyncComplete,
   initialTab = "members",
 }: BrevoSyncModalProps) {
-  const [activeTab, setActiveTab] = useState<"members" | "registered_users" | "leads">(initialTab)
+  const [activeTab, setActiveTab] = useState<"members" | "registered_users" | "leads" | "cancelled_subscribers">(initialTab)
   const [loading, setLoading] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
   const [status, setStatus] = useState<BrevoSyncStatusPayload | null>(null)
@@ -84,8 +86,15 @@ export default function BrevoSyncModal({
             ? json.data.members
             : targetTab === "registered_users"
             ? json.data.registeredUsers
+            : targetTab === "cancelled_subscribers"
+            ? json.data.cancelledSubscribers
             : json.data.leads
-        setSelectedListId(currentTarget.configuredListId)
+        const fallbackListId = json.data.availableLists?.[0]?.id ?? null
+        setSelectedListId(
+          currentTarget?.configuredListId && currentTarget.configuredListId > 0
+            ? currentTarget.configuredListId
+            : fallbackListId
+        )
       } else {
         setErrorMessage(json.error || "Failed to fetch Brevo sync status")
       }
@@ -96,7 +105,7 @@ export default function BrevoSyncModal({
     }
   }
 
-  const handleTabSwitch = (tab: "members" | "registered_users" | "leads") => {
+  const handleTabSwitch = (tab: "members" | "registered_users" | "leads" | "cancelled_subscribers") => {
     setActiveTab(tab)
     setSyncResult(null)
     setErrorMessage(null)
@@ -106,8 +115,15 @@ export default function BrevoSyncModal({
           ? status.members
           : tab === "registered_users"
           ? status.registeredUsers
+          : tab === "cancelled_subscribers"
+          ? status.cancelledSubscribers
           : status.leads
-      setSelectedListId(currentTarget.configuredListId)
+      const fallbackListId = status.availableLists?.[0]?.id ?? null
+      setSelectedListId(
+        currentTarget?.configuredListId && currentTarget.configuredListId > 0
+          ? currentTarget.configuredListId
+          : fallbackListId
+      )
     }
   }
 
@@ -151,6 +167,8 @@ export default function BrevoSyncModal({
       ? status?.members
       : activeTab === "registered_users"
       ? status?.registeredUsers
+      : activeTab === "cancelled_subscribers"
+      ? status?.cancelledSubscribers
       : status?.leads
 
   return (
@@ -219,6 +237,19 @@ export default function BrevoSyncModal({
             <FileDown className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Lead Magnet</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabSwitch("cancelled_subscribers")}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-bold rounded-lg transition ${
+              activeTab === "cancelled_subscribers"
+                ? "bg-rose-500 text-white shadow-md"
+                : "text-white/60 hover:text-white"
+            }`}
+          >
+            <UserX className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Cancelled</span>
+          </button>
         </div>
 
         {/* Loading State */}
@@ -252,6 +283,8 @@ export default function BrevoSyncModal({
                     ? "Active Tenure in DB"
                     : activeTab === "registered_users"
                     ? "Registered in DB"
+                    : activeTab === "cancelled_subscribers"
+                    ? "Cancelled / Paused in DB"
                     : "Leads in DB"}
                 </div>
                 <div className="text-2xl font-bold text-emerald-400">
@@ -259,6 +292,8 @@ export default function BrevoSyncModal({
                     ? currentListData.activeCountInDb
                     : activeTab === "registered_users"
                     ? currentListData.registeredCountInDb
+                    : activeTab === "cancelled_subscribers"
+                    ? currentListData.cancelledCountInDb
                     : currentListData.leadsCountInDb}
                 </div>
                 <div className="text-[11px] text-white/40 mt-1">
@@ -266,6 +301,8 @@ export default function BrevoSyncModal({
                     ? "Includes active & cancelled with valid tenure"
                     : activeTab === "registered_users"
                     ? "All verified accounts and Google sign-ins"
+                    : activeTab === "cancelled_subscribers"
+                    ? "Unique cancelled, cancel-requested, paused & halted emails"
                     : "Unique lead magnet report requests"}
                 </div>
               </div>
@@ -362,6 +399,8 @@ export default function BrevoSyncModal({
                   ? "Sync Active Members to Brevo"
                   : activeTab === "registered_users"
                   ? "Sync Registered Users to Brevo"
+                  : activeTab === "cancelled_subscribers"
+                  ? "Sync Cancelled / Paused to Brevo"
                   : "Sync Lead Contacts to Brevo"}
               </button>
             </div>

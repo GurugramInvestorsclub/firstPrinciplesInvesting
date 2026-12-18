@@ -976,3 +976,138 @@ export async function removeContactFromBrevoAbandonedList(params: {
   }
 }
 
+export function getBrevoCancelledMembersListId(): number {
+  const envVal = process.env.BREVO_CANCELLED_MEMBERS_LIST_ID
+  if (envVal) {
+    const parsed = parseInt(envVal.trim(), 10)
+    if (!isNaN(parsed) && parsed > 0) {
+      return parsed
+    }
+  }
+  return 0
+}
+
+async function fetchCancelledSubscribersMap(): Promise<
+  Map<string, { email: string; name: string | null; status: string; planKey: string }>
+> {
+  const subs = await prisma.insightsSubscription.findMany({
+    where: {
+      OR: [
+        { status: { in: ["CANCELLED", "CANCEL_REQUESTED", "PAUSED", "HALTED"] } },
+        { cancelledAt: { not: null } },
+        { cancelRequestedAt: { not: null } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      status: true,
+      planKey: true,
+      user: {
+        select: {
+          email: true,
+          name: true,
+        },
+      },
+    },
+  })
+
+  const map = new Map<string, { email: string; name: string | null; status: string; planKey: string }>()
+  for (const s of subs) {
+    const rawEmail = s.user?.email?.trim().toLowerCase()
+    if (!rawEmail || !rawEmail.includes("@")) continue
+    if (!map.has(rawEmail)) {
+      map.set(rawEmail, {
+        email: rawEmail,
+        name: s.user?.name || null,
+        status: s.status,
+        planKey: s.planKey,
+      })
+    }
+  }
+  return map
+}
+
+export async function getCancelledSubscribersCountForBrevo(): Promise<number> {
+  const map = await fetchCancelledSubscribersMap()
+  return map.size
+}
+
+/**
+ * Sync cancelled, cancel-requested, paused, and halted subscribers to a Brevo CRM list.
+ */
+export async function syncCancelledSubscribersToBrevo(options?: {
+  listId?: number
+}): Promise<BrevoRegisteredUsersSyncResult> {
+  const targetListId = options?.listId || getBrevoCancelledMembersListId()
+  const apiKey = getBrevoApiKey()
+
+  const result: BrevoRegisteredUsersSyncResult = {
+    success: false,
+    listId: targetListId,
+    totalUsersInDb: 0,
+    previouslyInBrevo: 0,
+    addedCount: 0,
+    retainedCount: 0,
+    addedEmails: [],
+    errors: [],
+  }
+
+  if (!apiKey) {
+    result.errors.push("BREVO_API_KEY is not configured")
+    return result
+  }
+
+  if (!targetListId || targetListId <= 0) {
+    result.errors.push("Please select a target Brevo list")
+    return result
+  }
+
+  try {
+    const cancelledMap = await fetchCancelledSubscribersMap()
+    result.totalUsersInDb = cancelledMap.size
+
+    const currentBrevoEmails = await fetchBrevoListContactEmails(targetListId)
+    result.previouslyInBrevo = currentBrevoEmails.size
+
+    const toAdd: Array<{ email: string; name: string | null; status: string; planKey: string }> = []
+    for (const [email, info] of cancelledMap.entries()) {
+      if (!currentBrevoEmails.has(email)) {
+        toAdd.push(info)
+      } else {
+        result.retainedCount++
+      }
+    }
+
+    const addChunkSize = 10
+    for (let i = 0; i < toAdd.length; i += addChunkSize) {
+      const chunk = toAdd.slice(i, i + addChunkSize)
+      await Promise.all(
+        chunk.map(async (sub) => {
+          const ok = await addSubscriberToBrevoActiveList({
+            email: sub.email,
+            name: sub.name,
+            listId: targetListId,
+            attributes: {
+              SUBSCRIPTION_STATUS: sub.status,
+              PLAN_KEY: sub.planKey,
+            },
+          })
+          if (ok) {
+            result.addedCount++
+            result.addedEmails.push(sub.email)
+          } else {
+            result.errors.push(`Failed to add ${sub.email} to Brevo list ${targetListId}`)
+          }
+        })
+      )
+    }
+
+    result.success = true
+    return result
+  } catch (error: any) {
+    console.error("syncCancelledSubscribersToBrevo failed:", error)
+    result.errors.push(error?.message || "Sync failed due to an unexpected error")
+    return result
+  }
+}
+

@@ -28,6 +28,7 @@ import {
   Search,
 } from "lucide-react"
 import PostHogAnalyticsDashboard from "@/components/admin/PostHogAnalyticsDashboard"
+import BrevoSyncModal from "@/components/admin/BrevoSyncModal"
 
 interface ReconciliationData {
   monthKey: string
@@ -202,6 +203,7 @@ export default function AdminAnalyticsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hoveredRetentionIndex, setHoveredRetentionIndex] = useState<number | null>(null)
+  const [showBrevoSyncModal, setShowBrevoSyncModal] = useState(false)
   const [hoveredLtvIndex, setHoveredLtvIndex] = useState<number | null>(null)
 
   // Razorpay Live Reconciliation Modal State
@@ -1614,18 +1616,40 @@ export default function AdminAnalyticsPage() {
             </p>
           </div>
 
-          <span
-            style={{
-              fontSize: "12px",
-              padding: "4px 10px",
-              borderRadius: "6px",
-              background: "rgba(239, 68, 68, 0.15)",
-              color: "#ef4444",
-              fontWeight: 600,
-            }}
-          >
-            {cancelledSubscribers.length} Members Listed
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setShowBrevoSyncModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "6px 12px",
+                borderRadius: "6px",
+                background: "rgba(0, 146, 255, 0.15)",
+                border: "1px solid rgba(0, 146, 255, 0.35)",
+                color: "#38bdf8",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              <RefreshCw style={{ width: "13px", height: "13px" }} />
+              Sync to Brevo CRM
+            </button>
+            <span
+              style={{
+                fontSize: "12px",
+                padding: "4px 10px",
+                borderRadius: "6px",
+                background: "rgba(239, 68, 68, 0.15)",
+                color: "#ef4444",
+                fontWeight: 600,
+              }}
+            >
+              {cancelledSubscribers.length} Members Listed
+            </span>
+          </div>
         </div>
 
         <div style={{ overflowX: "auto" }}>
@@ -2339,6 +2363,12 @@ export default function AdminAnalyticsPage() {
       )}
         </>
       )}
+
+      <BrevoSyncModal
+        isOpen={showBrevoSyncModal}
+        onClose={() => setShowBrevoSyncModal(false)}
+        initialTab="cancelled_subscribers"
+      />
     </div>
   )
 }

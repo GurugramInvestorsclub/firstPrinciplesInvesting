@@ -5,9 +5,12 @@ import {
   getBrevoActiveMembersListId,
   getBrevoRegisteredUsersListId,
   getBrevoLeadsListId,
+  getBrevoCancelledMembersListId,
+  getCancelledSubscribersCountForBrevo,
   syncAllActiveTenureSubscribersToBrevo,
   syncAllRegisteredUsersToBrevo,
   syncAllLeadMagnetSubmissionsToBrevo,
+  syncCancelledSubscribersToBrevo,
 } from "@/lib/brevo-crm-service"
 import { getEligibleSubscribersWithActiveTenure } from "@/lib/insights-subscription-service"
 import { prisma } from "@/lib/prisma"
@@ -25,17 +28,20 @@ export async function GET() {
     const membersListId = getBrevoActiveMembersListId()
     const usersListId = getBrevoRegisteredUsersListId()
     const leadsListId = getBrevoLeadsListId()
+    const cancelledListId = getBrevoCancelledMembersListId()
 
-    const [lists, eligibleSubscribers, totalRegisteredUsers, totalLeads] = await Promise.all([
+    const [lists, eligibleSubscribers, totalRegisteredUsers, totalLeads, totalCancelled] = await Promise.all([
       fetchBrevoLists(),
       getEligibleSubscribersWithActiveTenure(),
       prisma.user.count({ where: { email: { not: null } } }),
       prisma.leadMagnetSubmission.count(),
+      getCancelledSubscribersCountForBrevo(),
     ])
 
     const membersList = lists.find((l) => l.id === membersListId)
     const usersList = lists.find((l) => l.id === usersListId)
     const leadsList = lists.find((l) => l.id === leadsListId)
+    const cancelledList = cancelledListId > 0 ? lists.find((l) => l.id === cancelledListId) : undefined
 
     return NextResponse.json({
       success: true,
@@ -58,6 +64,12 @@ export async function GET() {
           subscribersInBrevoList: leadsList?.uniqueSubscribers ?? null,
           leadsCountInDb: totalLeads,
         },
+        cancelledSubscribers: {
+          configuredListId: cancelledListId,
+          configuredListName: cancelledList?.name || (cancelledListId > 0 ? `List #${cancelledListId}` : "Not Configured (Select Below)"),
+          subscribersInBrevoList: cancelledList?.uniqueSubscribers ?? null,
+          cancelledCountInDb: totalCancelled,
+        },
         availableLists: lists,
       },
     })
@@ -78,7 +90,7 @@ export async function POST(request: Request) {
 
   try {
     let listId: number | undefined = undefined
-    let syncType: "members" | "registered_users" | "leads" = "members"
+    let syncType: "members" | "registered_users" | "leads" | "cancelled_subscribers" = "members"
 
     try {
       const body = await request.json()
@@ -89,12 +101,20 @@ export async function POST(request: Request) {
         syncType = "registered_users"
       } else if (body?.type === "leads") {
         syncType = "leads"
+      } else if (body?.type === "cancelled_subscribers") {
+        syncType = "cancelled_subscribers"
       }
     } catch {
       // Body may be empty
     }
 
-    if (syncType === "leads") {
+    if (syncType === "cancelled_subscribers") {
+      const result = await syncCancelledSubscribersToBrevo(listId ? { listId } : undefined)
+      return NextResponse.json({
+        success: result.success,
+        data: result,
+      })
+    } else if (syncType === "leads") {
       const result = await syncAllLeadMagnetSubmissionsToBrevo(listId ? { listId } : undefined)
       return NextResponse.json({
         success: result.success,
