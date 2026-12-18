@@ -3,7 +3,6 @@ import { Footer } from "@/components/layout/Footer"
 import { client } from "@/lib/sanity.client"
 import { singlePostQuery, eventsQuery, allSuper30ProgramsQuery } from "@/lib/sanity.queries"
 import { Post, Event, Super30Program } from "@/lib/types"
-import { AnnouncementBar } from "@/components/insights/AnnouncementBar"
 import { RichText } from "@/components/sanity/RichText"
 import { auth } from "@/auth"
 import { getInsightsSubscriptionUiState, userHasInsightsAccess } from "@/lib/insights-subscription-service"
@@ -93,8 +92,6 @@ export default async function InsightPage({ params, searchParams }: Props) {
         getPublicLeadGateStatus(slug),
     ])
 
-    const liveWebinar = upcomingEvents?.[0]
-
     if (!post) {
         notFound()
     }
@@ -147,9 +144,6 @@ export default async function InsightPage({ params, searchParams }: Props) {
             {isSubscriberOnly && <CopyProtection />}
             <Navbar />
             <main className="flex-1 blog-main-container">
-                {liveWebinar && !publicGateStatus.active && (
-                    <AnnouncementBar event={liveWebinar} isSubscriber={hasSubscriptionAccess} />
-                )}
                 {/* Desktop Left Sidebar Table of Contents (Claude / Gemini style) */}
                 {headings.length > 1 && (
                     <TableOfContents headings={headings} variant="desktop" />
