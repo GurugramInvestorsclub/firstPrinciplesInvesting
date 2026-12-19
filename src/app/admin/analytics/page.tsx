@@ -120,6 +120,36 @@ interface CancelledSubscriber {
   createdAt: string
   paidCount: number
   amountPaid: number
+  accessEndsAt?: string | null
+  accessStatus?: "active_until" | "grace_until" | "lost" | "no_paid_access"
+  accessNote?: string
+  hasPaymentIssue?: boolean
+}
+
+interface WeeklySummaryItem {
+  weekStart: string
+  weekEnd: string
+  weekLabel: string
+  dueForRenewalCount: number
+  renewedCount: number
+  notRenewedCount: number
+  pendingUpcomingCount: number
+  retentionRatePct: number | null
+  renewalRevenue: number
+  newSubscriptionsCount: number
+  newSubscriptionRevenue: number
+  webinarSignupsCount: number
+  webinarRevenue: number
+  paymentNotCapturedCount: number
+  paymentNotCapturedAmount: number
+  totalRevenue: number
+  details?: {
+    renewed: Array<{ name: string; email: string; planKey: string; amount: number; date: string }>
+    notRenewed: Array<{ name: string; email: string; planKey: string; status: string; endDate: string; accessEndsAt: string | null }>
+    newSubscriptions: Array<{ name: string; email: string; planKey: string; amount: number; date: string }>
+    webinarSignups: Array<{ name: string; email: string; eventId: string; amount: number; date: string }>
+    paymentNotCaptured: Array<{ name: string; email: string; planKey: string; status: string; reason: string; amount: number; date: string; accessEndsAt: string | null }>
+  }
 }
 
 interface LtvTrendMonthData {
@@ -147,6 +177,10 @@ interface AnalyticsPayload {
   selectedTimeframe: string
   selectedMonth: string | null
   monthlySales?: MonthlySalesItem[]
+  weeklyAnalytics?: {
+    selectedWeek: WeeklySummaryItem
+    weeklyHistory: WeeklySummaryItem[]
+  }
   kpis: {
     averageLtv: number
     totalRevenue: number
@@ -205,6 +239,15 @@ export default function AdminAnalyticsPage() {
   const [hoveredRetentionIndex, setHoveredRetentionIndex] = useState<number | null>(null)
   const [showBrevoSyncModal, setShowBrevoSyncModal] = useState(false)
   const [hoveredLtvIndex, setHoveredLtvIndex] = useState<number | null>(null)
+
+  // Weekly & Custom Timeline Breakdown State
+  const [selectedWeekStart, setSelectedWeekStart] = useState<string>("")
+  const [selectedWeekEnd, setSelectedWeekEnd] = useState<string>("")
+  const [customFromDate, setCustomFromDate] = useState<string>("")
+  const [customToDate, setCustomToDate] = useState<string>("")
+  const [showWeeklyHistoryTable, setShowWeeklyHistoryTable] = useState<boolean>(false)
+  const [weeklyDetailTab, setWeeklyDetailTab] = useState<"paymentNotCaptured" | "notRenewed" | "renewed" | "newSubscriptions" | "webinarSignups" | null>(null)
+  const [cancelledFilter, setCancelledFilter] = useState<"all" | "cancelled" | "paused" | "payment_issue">("all")
 
   // Razorpay Live Reconciliation Modal State
   const [isReconcileModalOpen, setIsReconcileModalOpen] = useState(false)
@@ -325,6 +368,12 @@ export default function AdminAnalyticsPage() {
       if (timeframe === "month" && selectedMonth) {
         url += `&month=${selectedMonth}`
       }
+      if (selectedWeekStart) {
+        url += `&weekStart=${encodeURIComponent(selectedWeekStart)}`
+      }
+      if (selectedWeekEnd) {
+        url += `&weekEnd=${encodeURIComponent(selectedWeekEnd)}`
+      }
 
       const res = await fetch(url)
       const json = await res.json()
@@ -340,12 +389,18 @@ export default function AdminAnalyticsPage() {
       if (json.data.monthlySales && json.data.monthlySales.length > 0 && !salesBreakdownMonth) {
         setSalesBreakdownMonth(json.data.monthlySales[0].monthKey)
       }
+      if (json.data.weeklyAnalytics?.selectedWeek && !selectedWeekStart) {
+        setSelectedWeekStart(json.data.weeklyAnalytics.selectedWeek.weekStart)
+        setSelectedWeekEnd(json.data.weeklyAnalytics.selectedWeek.weekEnd)
+        setCustomFromDate(json.data.weeklyAnalytics.selectedWeek.weekStart)
+        setCustomToDate(json.data.weeklyAnalytics.selectedWeek.weekEnd)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unknown error occurred")
     } finally {
       setLoading(false)
     }
-  }, [timeframe, selectedMonth, salesBreakdownMonth])
+  }, [timeframe, selectedMonth, salesBreakdownMonth, selectedWeekStart, selectedWeekEnd])
 
   useEffect(() => {
     fetchAnalytics()
@@ -1294,6 +1349,371 @@ export default function AdminAnalyticsPage() {
         )}
       </div>
 
+      {/* WEEKLY & CUSTOM TIMELINE BREAKDOWN */}
+      {data?.weeklyAnalytics && (
+        <div style={cardStyle}>
+          {(() => {
+            const { selectedWeek, weeklyHistory } = data.weeklyAnalytics
+            const currentWeekIdx = weeklyHistory.findIndex((w) => w.weekStart === selectedWeek.weekStart && w.weekEnd === selectedWeek.weekEnd)
+
+            const selectWeekPreset = (wStart: string, wEnd: string) => {
+              setSelectedWeekStart(wStart)
+              setSelectedWeekEnd(wEnd)
+              setCustomFromDate(wStart)
+              setCustomToDate(wEnd)
+            }
+
+            return (
+              <>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginBottom: "20px" }}>
+                  <div>
+                    <h2 style={{ fontSize: "18px", fontWeight: 600, color: "#fff", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                      <Calendar style={{ width: "20px", height: "20px", color: "var(--gold)" }} />
+                      Weekly &amp; Timeline Breakdown
+                    </h2>
+                    <p style={{ color: "rgba(255, 255, 255, 0.5)", fontSize: "13px", margin: "4px 0 0 0" }}>
+                      Inspect renewals due, retention %, new subscriptions, webinar signups, and uncaptured payments for any week or custom range.
+                    </p>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      disabled={currentWeekIdx === -1 || currentWeekIdx >= weeklyHistory.length - 1}
+                      onClick={() => {
+                        const prev = weeklyHistory[currentWeekIdx + 1]
+                        if (prev) selectWeekPreset(prev.weekStart, prev.weekEnd)
+                      }}
+                      style={{
+                        padding: "7px 10px",
+                        borderRadius: "8px",
+                        background: "rgba(255,255,255,0.05)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        color: "#fff",
+                        cursor: currentWeekIdx >= 0 && currentWeekIdx < weeklyHistory.length - 1 ? "pointer" : "not-allowed",
+                        opacity: currentWeekIdx >= 0 && currentWeekIdx < weeklyHistory.length - 1 ? 1 : 0.4,
+                      }}
+                      title="Previous Week"
+                    >
+                      <ChevronLeft style={{ width: "15px", height: "15px" }} />
+                    </button>
+
+                    <select
+                      value={currentWeekIdx >= 0 ? selectedWeek.weekStart : "__custom__"}
+                      onChange={(e) => {
+                        const found = weeklyHistory.find((w) => w.weekStart === e.target.value)
+                        if (found) selectWeekPreset(found.weekStart, found.weekEnd)
+                      }}
+                      style={{
+                        padding: "7px 12px",
+                        borderRadius: "8px",
+                        background: "#1a1a1f",
+                        border: "1px solid rgba(245, 184, 0, 0.35)",
+                        color: "#fff",
+                        fontSize: "12.5px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {currentWeekIdx === -1 && (
+                        <option value="__custom__">Custom: {selectedWeek.weekLabel}</option>
+                      )}
+                      {weeklyHistory.map((w) => (
+                        <option key={w.weekStart} value={w.weekStart}>
+                          {w.weekLabel}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={currentWeekIdx <= 0}
+                      onClick={() => {
+                        const next = weeklyHistory[currentWeekIdx - 1]
+                        if (next) selectWeekPreset(next.weekStart, next.weekEnd)
+                      }}
+                      style={{
+                        padding: "7px 10px",
+                        borderRadius: "8px",
+                        background: "rgba(255,255,255,0.05)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        color: "#fff",
+                        cursor: currentWeekIdx > 0 ? "pointer" : "not-allowed",
+                        opacity: currentWeekIdx > 0 ? 1 : 0.4,
+                      }}
+                      title="Next Week"
+                    >
+                      <ChevronRight style={{ width: "15px", height: "15px" }} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowWeeklyHistoryTable((v) => !v)}
+                      style={{
+                        padding: "7px 12px",
+                        borderRadius: "8px",
+                        background: showWeeklyHistoryTable ? "rgba(245, 184, 0, 0.15)" : "rgba(255,255,255,0.05)",
+                        border: "1px solid rgba(255,255,255,0.12)",
+                        color: showWeeklyHistoryTable ? "var(--gold)" : "#fff",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {showWeeklyHistoryTable ? "Hide Weekly History" : "Show Weekly History"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Custom Date Range Bar */}
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "20px", padding: "12px 14px", borderRadius: "10px", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <span style={{ fontSize: "11px", fontWeight: 700, color: "rgba(255,255,255,0.55)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Custom Timeline:
+                  </span>
+                  <input
+                    type="date"
+                    value={customFromDate}
+                    onChange={(e) => setCustomFromDate(e.target.value)}
+                    style={{ padding: "5px 10px", borderRadius: "6px", background: "#141418", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: "12px" }}
+                  />
+                  <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "12px" }}>to</span>
+                  <input
+                    type="date"
+                    value={customToDate}
+                    onChange={(e) => setCustomToDate(e.target.value)}
+                    style={{ padding: "5px 10px", borderRadius: "6px", background: "#141418", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: "12px" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (customFromDate && customToDate && customFromDate <= customToDate) {
+                        setSelectedWeekStart(customFromDate)
+                        setSelectedWeekEnd(customToDate)
+                      }
+                    }}
+                    style={{
+                      padding: "6px 14px",
+                      borderRadius: "6px",
+                      background: "var(--gold)",
+                      color: "#000",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Apply Timeline
+                  </button>
+                  <span style={{ marginLeft: "auto", fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                    Showing: <strong style={{ color: "#fff" }}>{selectedWeek.weekLabel}</strong>
+                  </span>
+                </div>
+
+                {/* 6 Weekly KPI Cards */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: "12px", marginBottom: "18px" }}>
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", textTransform: "uppercase", fontWeight: 600 }}>Due for Renewal</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "#fff", marginTop: "4px" }}>{selectedWeek.dueForRenewalCount}</div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.45)", marginTop: "2px" }}>
+                      {selectedWeek.pendingUpcomingCount > 0 ? `+${selectedWeek.pendingUpcomingCount} upcoming` : `${selectedWeek.notRenewedCount} not renewed`}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(16, 185, 129, 0.06)", border: "1px solid rgba(16, 185, 129, 0.2)" }}>
+                    <div style={{ fontSize: "11px", color: "#34d399", textTransform: "uppercase", fontWeight: 600 }}>Renewed</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "#10b981", marginTop: "4px" }}>{selectedWeek.renewedCount}</div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "2px" }}>
+                      {formatCurrency(selectedWeek.renewalRevenue)} collected
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(245, 184, 0, 0.06)", border: "1px solid rgba(245, 184, 0, 0.22)" }}>
+                    <div style={{ fontSize: "11px", color: "var(--gold)", textTransform: "uppercase", fontWeight: 600 }}>Weekly Retention %</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "var(--gold)", marginTop: "4px" }}>
+                      {selectedWeek.retentionRatePct !== null ? `${selectedWeek.retentionRatePct.toFixed(1)}%` : "—"}
+                    </div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "2px" }}>
+                      {selectedWeek.renewedCount} / {selectedWeek.dueForRenewalCount} due
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(59, 130, 246, 0.06)", border: "1px solid rgba(59, 130, 246, 0.2)" }}>
+                    <div style={{ fontSize: "11px", color: "#60a5fa", textTransform: "uppercase", fontWeight: 600 }}>New Subscriptions</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "#3b82f6", marginTop: "4px" }}>{selectedWeek.newSubscriptionsCount}</div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "2px" }}>
+                      {formatCurrency(selectedWeek.newSubscriptionRevenue)} revenue
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(168, 85, 247, 0.06)", border: "1px solid rgba(168, 85, 247, 0.2)" }}>
+                    <div style={{ fontSize: "11px", color: "#c084fc", textTransform: "uppercase", fontWeight: 600 }}>Webinar Signups</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "#a855f7", marginTop: "4px" }}>{selectedWeek.webinarSignupsCount}</div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "2px" }}>
+                      {formatCurrency(selectedWeek.webinarRevenue)} revenue
+                    </div>
+                  </div>
+
+                  <div style={{ padding: "14px", borderRadius: "10px", background: "rgba(239, 68, 68, 0.06)", border: "1px solid rgba(239, 68, 68, 0.25)" }}>
+                    <div style={{ fontSize: "11px", color: "#f87171", textTransform: "uppercase", fontWeight: 600 }}>Payment Not Captured</div>
+                    <div style={{ fontSize: "24px", fontWeight: 700, color: "#ef4444", marginTop: "4px" }}>{selectedWeek.paymentNotCapturedCount}</div>
+                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)", marginTop: "2px" }}>
+                      {formatCurrency(selectedWeek.paymentNotCapturedAmount)} at risk
+                    </div>
+                  </div>
+                </div>
+
+                {/* Drill-Down Tabs */}
+                {selectedWeek.details && (
+                  <div style={{ marginTop: "8px" }}>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: weeklyDetailTab ? "12px" : "0" }}>
+                      {[
+                        { key: "paymentNotCaptured" as const, label: `Payment Not Captured (${selectedWeek.details.paymentNotCaptured.length})` },
+                        { key: "notRenewed" as const, label: `Due / Not Renewed (${selectedWeek.details.notRenewed.length})` },
+                        { key: "renewed" as const, label: `Renewed (${selectedWeek.details.renewed.length})` },
+                        { key: "newSubscriptions" as const, label: `New Subs (${selectedWeek.details.newSubscriptions.length})` },
+                        { key: "webinarSignups" as const, label: `Webinars (${selectedWeek.details.webinarSignups.length})` },
+                      ].map((t) => {
+                        const active = weeklyDetailTab === t.key
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => setWeeklyDetailTab(active ? null : t.key)}
+                            style={{
+                              padding: "6px 12px",
+                              borderRadius: "6px",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              background: active ? "rgba(245, 184, 0, 0.16)" : "rgba(255,255,255,0.04)",
+                              border: active ? "1px solid rgba(245, 184, 0, 0.4)" : "1px solid rgba(255,255,255,0.08)",
+                              color: active ? "var(--gold)" : "rgba(255,255,255,0.7)",
+                            }}
+                          >
+                            {t.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {weeklyDetailTab && (
+                      <div style={{ overflowX: "auto", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)", background: "rgba(0,0,0,0.25)" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", color: "#fff", fontSize: "12.5px" }}>
+                          <thead>
+                            <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.1)", textAlign: "left" }}>
+                              <th style={{ ...tableCellStyle }}>Member</th>
+                              <th style={{ ...tableCellStyle }}>Detail</th>
+                              <th style={{ ...tableCellStyle }}>Amount</th>
+                              <th style={{ ...tableCellStyle }}>Date</th>
+                              {(weeklyDetailTab === "paymentNotCaptured" || weeklyDetailTab === "notRenewed") && (
+                                <th style={{ ...tableCellStyle }}>Access Ends / Lost On</th>
+                              )}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {selectedWeek.details[weeklyDetailTab].length === 0 ? (
+                              <tr>
+                                <td colSpan={5} style={{ ...tableCellStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>
+                                  No records in this category for the selected period.
+                                </td>
+                              </tr>
+                            ) : (
+                              selectedWeek.details[weeklyDetailTab].map((item: any, idx: number) => (
+                                <tr key={idx}>
+                                  <td style={{ ...tableCellStyle }}>
+                                    <div style={{ fontWeight: 600 }}>{item.name}</div>
+                                    <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)" }}>{item.email}</div>
+                                  </td>
+                                  <td style={{ ...tableCellStyle }}>
+                                    {item.reason || item.eventId || item.status || item.planKey}
+                                  </td>
+                                  <td style={{ ...tableCellStyle, fontWeight: 600 }}>
+                                    {typeof item.amount === "number" ? formatCurrency(item.amount) : "—"}
+                                  </td>
+                                  <td style={{ ...tableCellStyle, color: "rgba(255,255,255,0.65)" }}>
+                                    {new Date(item.date || item.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                  </td>
+                                  {(weeklyDetailTab === "paymentNotCaptured" || weeklyDetailTab === "notRenewed") && (
+                                    <td style={{ ...tableCellStyle, color: "#f87171", fontWeight: 600 }}>
+                                      {item.accessEndsAt
+                                        ? new Date(item.accessEndsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                                        : "Immediate / Unknown"}
+                                    </td>
+                                  )}
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Collapsible Historical Weeks Table */}
+                {showWeeklyHistoryTable && (
+                  <div style={{ marginTop: "18px", overflowX: "auto", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", color: "#fff", fontSize: "12.5px" }}>
+                      <thead>
+                        <tr style={{ borderBottom: "1px solid rgba(255,255,255,0.12)", textAlign: "left", background: "rgba(255,255,255,0.02)" }}>
+                          <th style={{ ...tableCellStyle }}>Week</th>
+                          <th style={{ ...tableCellStyle }}>Due</th>
+                          <th style={{ ...tableCellStyle }}>Renewed</th>
+                          <th style={{ ...tableCellStyle }}>Retention %</th>
+                          <th style={{ ...tableCellStyle }}>New Subs</th>
+                          <th style={{ ...tableCellStyle }}>Webinars</th>
+                          <th style={{ ...tableCellStyle }}>Not Captured</th>
+                          <th style={{ ...tableCellStyle }}>Revenue</th>
+                          <th style={{ ...tableCellStyle, textAlign: "right" }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {weeklyHistory.map((w) => {
+                          const isSel = w.weekStart === selectedWeek.weekStart && w.weekEnd === selectedWeek.weekEnd
+                          return (
+                            <tr key={w.weekStart} style={{ background: isSel ? "rgba(245, 184, 0, 0.08)" : "transparent" }}>
+                              <td style={{ ...tableCellStyle, fontWeight: 600, color: isSel ? "var(--gold)" : "#fff" }}>{w.weekLabel}</td>
+                              <td style={{ ...tableCellStyle }}>{w.dueForRenewalCount}</td>
+                              <td style={{ ...tableCellStyle, color: "#10b981", fontWeight: 600 }}>{w.renewedCount}</td>
+                              <td style={{ ...tableCellStyle, color: "var(--gold)", fontWeight: 600 }}>
+                                {w.retentionRatePct !== null ? `${w.retentionRatePct.toFixed(1)}%` : "—"}
+                              </td>
+                              <td style={{ ...tableCellStyle, color: "#60a5fa" }}>{w.newSubscriptionsCount}</td>
+                              <td style={{ ...tableCellStyle, color: "#c084fc" }}>{w.webinarSignupsCount}</td>
+                              <td style={{ ...tableCellStyle, color: w.paymentNotCapturedCount > 0 ? "#ef4444" : "rgba(255,255,255,0.4)" }}>
+                                {w.paymentNotCapturedCount}
+                              </td>
+                              <td style={{ ...tableCellStyle, fontWeight: 600 }}>{formatCurrency(w.totalRevenue)}</td>
+                              <td style={{ ...tableCellStyle, textAlign: "right" }}>
+                                <button
+                                  type="button"
+                                  onClick={() => selectWeekPreset(w.weekStart, w.weekEnd)}
+                                  style={{
+                                    padding: "4px 10px",
+                                    borderRadius: "6px",
+                                    background: isSel ? "var(--gold)" : "rgba(255,255,255,0.06)",
+                                    color: isSel ? "#000" : "#fff",
+                                    border: "none",
+                                    fontSize: "11px",
+                                    fontWeight: 700,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  {isSel ? "Selected" : "Select"}
+                                </button>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )
+          })()}
+        </div>
+      )}
+
       {/* SECTION 1: SUBSCRIPTION RETENTION RATE GRAPH */}
       <div style={cardStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px", flexWrap: "wrap", gap: "12px" }}>
@@ -1609,14 +2029,38 @@ export default function AdminAnalyticsPage() {
           <div>
             <h2 style={{ fontSize: "18px", fontWeight: 600, color: "#fff", margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
               <UserX style={{ width: "20px", height: "20px", color: "#ef4444" }} />
-              Cancelled & Paused Subscribers
+              Cancelled, Paused &amp; Payment-Not-Captured Subscribers
             </h2>
             <p style={{ color: "rgba(255, 255, 255, 0.5)", fontSize: "13px", marginTop: "4px" }}>
-              List of members who have cancelled, requested cancellation, or paused their subscriptions.
+              Members who cancelled, requested cancellation, paused, or have payment-not-captured issues, with their exact access loss date.
             </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            {[
+              { id: "all" as const, label: "All" },
+              { id: "cancelled" as const, label: "Cancelled" },
+              { id: "paused" as const, label: "Paused" },
+              { id: "payment_issue" as const, label: "Payment Not Captured" },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setCancelledFilter(f.id)}
+                style={{
+                  padding: "5px 10px",
+                  borderRadius: "6px",
+                  fontSize: "11.5px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  background: cancelledFilter === f.id ? "rgba(245, 184, 0, 0.16)" : "rgba(255,255,255,0.04)",
+                  border: cancelledFilter === f.id ? "1px solid rgba(245, 184, 0, 0.4)" : "1px solid rgba(255,255,255,0.08)",
+                  color: cancelledFilter === f.id ? "var(--gold)" : "rgba(255,255,255,0.65)",
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => setShowBrevoSyncModal(true)}
@@ -1661,21 +2105,33 @@ export default function AdminAnalyticsPage() {
                 <th style={{ ...tableCellStyle, color: "rgba(255,255,255,0.6)", fontWeight: 600 }}>Current Status</th>
                 <th style={{ ...tableCellStyle, color: "rgba(255,255,255,0.6)", fontWeight: 600 }}>Amount Collected</th>
                 <th style={{ ...tableCellStyle, color: "rgba(255,255,255,0.6)", fontWeight: 600 }}>Action Date</th>
+                <th style={{ ...tableCellStyle, color: "rgba(255,255,255,0.6)", fontWeight: 600 }}>Access Ends / Lost On</th>
               </tr>
             </thead>
             <tbody>
-              {cancelledSubscribers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ ...tableCellStyle, textAlign: "center", padding: "30px", color: "rgba(255,255,255,0.4)" }}>
-                    No cancelled or paused subscribers recorded.
-                  </td>
-                </tr>
-              ) : (
-                cancelledSubscribers.map((sub) => {
+              {(() => {
+                const filteredCancelled = cancelledSubscribers.filter((sub) => {
+                  const st = sub.status.toUpperCase()
+                  if (cancelledFilter === "cancelled") return st === "CANCELLED" || st === "CANCEL_REQUESTED"
+                  if (cancelledFilter === "paused") return st === "PAUSED"
+                  if (cancelledFilter === "payment_issue") return Boolean(sub.hasPaymentIssue) || st === "PENDING" || st === "HALTED"
+                  return true
+                })
+
+                if (filteredCancelled.length === 0) {
+                  return (
+                    <tr>
+                      <td colSpan={6} style={{ ...tableCellStyle, textAlign: "center", padding: "30px", color: "rgba(255,255,255,0.4)" }}>
+                        No matching subscribers recorded.
+                      </td>
+                    </tr>
+                  )
+                }
+
+                return filteredCancelled.map((sub) => {
                   const statusUpper = sub.status.toUpperCase()
-                  const isCancelled = statusUpper === "CANCELLED"
-                  const isCancelRequested = statusUpper === "CANCEL_REQUESTED"
-                  const isPaused = statusUpper === "PAUSED"
+                  const isCancelled = statusUpper === "CANCELLED" || statusUpper === "HALTED"
+                  const isCancelRequested = statusUpper === "CANCEL_REQUESTED" || statusUpper === "PENDING"
 
                   const badgeBg = isCancelled
                     ? "rgba(239, 68, 68, 0.15)"
@@ -1686,6 +2142,13 @@ export default function AdminAnalyticsPage() {
                   const badgeColor = isCancelled ? "#ef4444" : isCancelRequested ? "var(--gold)" : "#3b82f6"
 
                   const actionDateStr = sub.cancelledAt || sub.cancelRequestedAt || sub.createdAt
+
+                  const accessColor =
+                    sub.accessStatus === "active_until"
+                      ? "var(--gold)"
+                      : sub.accessStatus === "grace_until"
+                      ? "#fb923c"
+                      : "#ef4444"
 
                   return (
                     <tr key={sub.id} style={{ transition: "background 0.15s ease" }} className="hover:bg-white/5">
@@ -1719,10 +2182,26 @@ export default function AdminAnalyticsPage() {
                           ? new Date(actionDateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
                           : "N/A"}
                       </td>
+                      <td style={{ ...tableCellStyle }}>
+                        <div style={{ fontWeight: 600, color: accessColor, fontSize: "12.5px" }}>
+                          {sub.accessEndsAt
+                            ? new Date(sub.accessEndsAt).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })
+                            : "Immediate"}
+                        </div>
+                        {sub.accessNote && (
+                          <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.45)" }}>
+                            {sub.accessNote}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   )
                 })
-              )}
+              })()}
             </tbody>
           </table>
         </div>

@@ -28,6 +28,133 @@ function formatMonthLabel(monthKey: string): string {
     return date.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 }
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000
+const PENDING_GRACE_MS = 7 * 24 * 60 * 60 * 1000
+
+function toIstDateString(date: Date): string {
+    const ist = new Date(date.getTime() + IST_OFFSET_MS)
+    const y = ist.getUTCFullYear()
+    const m = String(ist.getUTCMonth() + 1).padStart(2, "0")
+    const d = String(ist.getUTCDate()).padStart(2, "0")
+    return `${y}-${m}-${d}`
+}
+
+function parseIstStart(dateStr: string): Date {
+    const [y, m, d] = dateStr.split("-").map((n) => parseInt(n, 10))
+    return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - IST_OFFSET_MS)
+}
+
+function parseIstEnd(dateStr: string): Date {
+    const [y, m, d] = dateStr.split("-").map((n) => parseInt(n, 10))
+    return new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - IST_OFFSET_MS)
+}
+
+function getIstMondayDateString(date: Date): string {
+    const ist = new Date(date.getTime() + IST_OFFSET_MS)
+    const day = ist.getUTCDay() // 0=Sun .. 6=Sat
+    const diffToMonday = day === 0 ? -6 : 1 - day
+    const monday = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + diffToMonday))
+    const y = monday.getUTCFullYear()
+    const m = String(monday.getUTCMonth() + 1).padStart(2, "0")
+    const d = String(monday.getUTCDate()).padStart(2, "0")
+    return `${y}-${m}-${d}`
+}
+
+function addDaysToDateString(dateStr: string, days: number): string {
+    const [y, m, d] = dateStr.split("-").map((n) => parseInt(n, 10))
+    const next = new Date(Date.UTC(y, m - 1, d + days))
+    return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`
+}
+
+function formatWeekRangeLabel(startStr: string, endStr: string): string {
+    const start = parseIstStart(startStr)
+    const end = parseIstStart(endStr)
+    const startFmt = start.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Kolkata" })
+    const endFmt = end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Kolkata" })
+    return `${startFmt} – ${endFmt}`
+}
+
+function getEffectiveEndDate(sub: {
+    currentEndAt: Date | null
+    currentStartAt: Date | null
+    planKey: string
+}): Date | null {
+    if (sub.currentEndAt) return new Date(sub.currentEndAt)
+    if (!sub.currentStartAt) return null
+    const end = new Date(sub.currentStartAt)
+    if (sub.planKey === "MONTHLY") end.setMonth(end.getMonth() + 1)
+    else if (sub.planKey === "YEARLY") end.setFullYear(end.getFullYear() + 1)
+    else end.setMonth(end.getMonth() + 3)
+    return end
+}
+
+function computeAccessLossInfo(
+    sub: {
+        status: string
+        planKey: string
+        paidCount: number
+        currentStartAt: Date | null
+        currentEndAt: Date | null
+        cancelledAt: Date | null
+        cancelRequestedAt: Date | null
+        endedAt: Date | null
+        updatedAt: Date
+        charges: Array<{ status: string }>
+    },
+    now: Date
+): {
+    accessEndsAt: string | null
+    accessStatus: "active_until" | "grace_until" | "lost" | "no_paid_access"
+    accessNote: string
+} {
+    const hasCaptured = sub.charges.some((c) => c.status === "CAPTURED") || sub.paidCount > 0
+    const effectiveEnd = getEffectiveEndDate(sub)
+
+    if (sub.status === "PENDING") {
+        const anchor = sub.currentEndAt || sub.updatedAt
+        const graceEnd = new Date(new Date(anchor).getTime() + PENDING_GRACE_MS)
+        const active = graceEnd > now
+        return {
+            accessEndsAt: graceEnd.toISOString(),
+            accessStatus: active ? "grace_until" : "lost",
+            accessNote: active ? "7-day payment grace active" : "Grace period expired",
+        }
+    }
+
+    if (sub.status === "HALTED") {
+        const lostDate = sub.endedAt || sub.updatedAt || effectiveEnd
+        return {
+            accessEndsAt: lostDate ? new Date(lostDate).toISOString() : null,
+            accessStatus: "lost",
+            accessNote: "Retries exhausted (access lost)",
+        }
+    }
+
+    if (!hasCaptured) {
+        const lostDate = sub.cancelledAt || sub.updatedAt
+        return {
+            accessEndsAt: lostDate ? new Date(lostDate).toISOString() : null,
+            accessStatus: "no_paid_access",
+            accessNote: "Payment not captured",
+        }
+    }
+
+    if (effectiveEnd) {
+        const active = effectiveEnd > now
+        return {
+            accessEndsAt: effectiveEnd.toISOString(),
+            accessStatus: active ? "active_until" : "lost",
+            accessNote: active ? "Access active until cycle end" : "Billing cycle ended",
+        }
+    }
+
+    return {
+        accessEndsAt: null,
+        accessStatus: "lost",
+        accessNote: "End date unavailable",
+    }
+}
+
 export async function GET(request: NextRequest) {
     try {
         if (!(await isAdminAuthenticated())) {
@@ -37,6 +164,8 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url)
         const timeframe = searchParams.get("timeframe") || "12m" // "3m", "6m", "12m", "all", "month"
         const selectedMonth = searchParams.get("month") // "YYYY-MM" e.g., "2026-03"
+        const weekStartParam = searchParams.get("weekStart") // "YYYY-MM-DD"
+        const weekEndParam = searchParams.get("weekEnd") // "YYYY-MM-DD"
 
         const now = new Date()
 
@@ -65,21 +194,40 @@ export async function GET(request: NextRequest) {
             orderBy: { createdAt: "asc" },
         })
 
-        // 2. Fetch Webinar Payments (Only SUCCESS status)
-        const webinarPayments = await prisma.payment.findMany({
-            where: { status: "SUCCESS" },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                        createdAt: true,
+        // 2. Fetch Webinar Payments (Only SUCCESS status) + Registrations + Payment-Issue Subs in parallel
+        const [webinarPayments, webinarRegistrations, paymentIssueSubs] = await Promise.all([
+            prisma.payment.findMany({
+                where: { status: "SUCCESS" },
+                include: {
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            createdAt: true,
+                        },
                     },
                 },
-            },
-            orderBy: { createdAt: "asc" },
-        })
+                orderBy: { createdAt: "asc" },
+            }),
+            prisma.registration.findMany({
+                where: { paymentStatus: { in: ["paid", "confirmed", "success", "SUCCESS"] } },
+                orderBy: { createdAt: "asc" },
+            }),
+            prisma.insightsSubscription.findMany({
+                where: {
+                    OR: [
+                        { status: { in: ["PENDING", "HALTED"] } },
+                        { charges: { some: { status: { in: ["FAILED", "CREATED"] } } } },
+                    ],
+                },
+                include: {
+                    charges: { orderBy: { createdAt: "asc" } },
+                    user: { select: { id: true, name: true, email: true } },
+                },
+                orderBy: { updatedAt: "desc" },
+            }),
+        ])
 
         // Collect all distinct months from real data
         const monthSet = new Set<string>()
@@ -211,9 +359,10 @@ export async function GET(request: NextRequest) {
             totalRenewalDueCount > 0 ? Math.round((renewedCount / totalRenewalDueCount) * 1000) / 10 : 100.0
 
         // ==========================================
-        // CANCELLED & PAUSED SUBSCRIBERS DETAILS
+        // CANCELLED, PAUSED & PAYMENT-NOT-CAPTURED SUBSCRIBERS DETAILS
         // ==========================================
-        const cancelledSubscribers = subscriptions
+        const cancelledAndIssueMap = new Map<string, (typeof subscriptions)[number]>()
+        subscriptions
             .filter(
                 (s) =>
                     s.status === "CANCELLED" ||
@@ -223,11 +372,26 @@ export async function GET(request: NextRequest) {
                     s.cancelledAt !== null ||
                     s.cancelRequestedAt !== null
             )
+            .forEach((s) => cancelledAndIssueMap.set(s.id, s))
+
+        paymentIssueSubs.forEach((s) => {
+            const hasPendingOrHalted = s.status === "PENDING" || s.status === "HALTED"
+            const hasUncapturedCharge =
+                s.charges.some((c) => c.status === "FAILED" || c.status === "CREATED") &&
+                !s.charges.some((c) => c.status === "CAPTURED")
+            if (hasPendingOrHalted || hasUncapturedCharge) {
+                if (!cancelledAndIssueMap.has(s.id)) {
+                    cancelledAndIssueMap.set(s.id, s as unknown as (typeof subscriptions)[number])
+                }
+            }
+        })
+
+        const cancelledSubscribers = Array.from(cancelledAndIssueMap.values())
             .map((s) => {
                 let amountPaid = 0
                 if (s.charges && s.charges.length > 0) {
                     s.charges.forEach((c) => {
-                        if (c.status === "CAPTURED" || c.status === "CREATED") {
+                        if (c.status === "CAPTURED") {
                             amountPaid += c.amount > 10000 ? Math.round(c.amount / 100) : c.amount
                         }
                     })
@@ -241,6 +405,13 @@ export async function GET(request: NextRequest) {
                     }
                 }
 
+                const accessInfo = computeAccessLossInfo(s, now)
+                const hasPaymentIssue =
+                    s.status === "PENDING" ||
+                    s.status === "HALTED" ||
+                    s.charges.some((c) => c.status === "FAILED") ||
+                    (s.charges.some((c) => c.status === "CREATED") && !s.charges.some((c) => c.status === "CAPTURED"))
+
                 return {
                     id: s.id,
                     userName: s.user?.name || "Member",
@@ -252,6 +423,10 @@ export async function GET(request: NextRequest) {
                     createdAt: s.createdAt,
                     paidCount: s.paidCount,
                     amountPaid,
+                    accessEndsAt: accessInfo.accessEndsAt,
+                    accessStatus: accessInfo.accessStatus,
+                    accessNote: accessInfo.accessNote,
+                    hasPaymentIssue,
                 }
             })
             .sort((a, b) => {
@@ -500,6 +675,279 @@ export async function GET(request: NextRequest) {
 
         const activeMonthlySales = allMonthlySalesList.filter((m) => m.totalSales > 0 || m.monthKey >= "2026-03")
 
+        // ==========================================
+        // WEEKLY & CUSTOM TIMELINE BREAKDOWN
+        // ==========================================
+        const currentMonday = getIstMondayDateString(now)
+        const activeWeekStart =
+            weekStartParam && /^\d{4}-\d{2}-\d{2}$/.test(weekStartParam) ? weekStartParam : currentMonday
+        const activeWeekEnd =
+            weekEndParam && /^\d{4}-\d{2}-\d{2}$/.test(weekEndParam)
+                ? weekEndParam
+                : addDaysToDateString(activeWeekStart, 6)
+
+        const computeWindowMetrics = (startStr: string, endStr: string, includeDetails: boolean) => {
+            const rangeStart = parseIstStart(startStr)
+            const rangeEnd = parseIstEnd(endStr)
+            const inRange = (d: Date | string | null | undefined) => {
+                if (!d) return false
+                const dt = new Date(d)
+                return dt >= rangeStart && dt <= rangeEnd
+            }
+
+            let renewedCount = 0
+            let renewalRevenue = 0
+            let notRenewedCount = 0
+            let pendingUpcomingCount = 0
+            let newSubscriptionsCount = 0
+            let newSubscriptionRevenue = 0
+            let paymentNotCapturedCount = 0
+            let paymentNotCapturedAmount = 0
+
+            const renewedList: Array<{ name: string; email: string; planKey: string; amount: number; date: string }> = []
+            const notRenewedList: Array<{ name: string; email: string; planKey: string; status: string; endDate: string; accessEndsAt: string | null }> = []
+            const newSubsList: Array<{ name: string; email: string; planKey: string; amount: number; date: string }> = []
+            const notCapturedList: Array<{ name: string; email: string; planKey: string; status: string; reason: string; amount: number; date: string; accessEndsAt: string | null }> = []
+            const seenNotCapturedSubIds = new Set<string>()
+
+            subscriptions.forEach((sub) => {
+                const name = sub.user?.name || "Member"
+                const email = sub.user?.email || "No Email"
+
+                // 1. New subscriptions (first charge or manual grant in window)
+                if (sub.charges && sub.charges.length > 0) {
+                    const first = sub.charges[0]
+                    if ((first.status === "CAPTURED" || first.status === "CREATED") && inRange(first.chargedAt || first.createdAt)) {
+                        const rupees = first.amount > 10000 ? Math.round(first.amount / 100) : first.amount
+                        newSubscriptionsCount++
+                        newSubscriptionRevenue += rupees
+                        if (includeDetails) {
+                            newSubsList.push({
+                                name,
+                                email,
+                                planKey: sub.planKey,
+                                amount: rupees,
+                                date: new Date(first.chargedAt || first.createdAt).toISOString(),
+                            })
+                        }
+                    }
+                } else {
+                    const notesObj =
+                        sub.notes && typeof sub.notes === "object" && !Array.isArray(sub.notes)
+                            ? (sub.notes as Record<string, unknown>)
+                            : null
+                    const amt = typeof notesObj?.amountPaid === "number" ? notesObj.amountPaid : 0
+                    const grantDate = notesObj?.grantedAt ? new Date(notesObj.grantedAt as string) : sub.createdAt
+                    if (amt > 0 && inRange(grantDate)) {
+                        newSubscriptionsCount++
+                        newSubscriptionRevenue += amt
+                        if (includeDetails) {
+                            newSubsList.push({
+                                name,
+                                email,
+                                planKey: sub.planKey,
+                                amount: amt,
+                                date: new Date(grantDate).toISOString(),
+                            })
+                        }
+                    }
+                }
+
+                // 2. Renewals (2nd+ charge in window)
+                const renewalCharges = sub.charges.filter(
+                    (c, idx) => idx >= 1 && c.status === "CAPTURED" && inRange(c.chargedAt || c.createdAt)
+                )
+                if (renewalCharges.length > 0) {
+                    renewalCharges.forEach((rc) => {
+                        const rupees = rc.amount > 10000 ? Math.round(rc.amount / 100) : rc.amount
+                        renewedCount++
+                        renewalRevenue += rupees
+                        if (includeDetails) {
+                            renewedList.push({
+                                name,
+                                email,
+                                planKey: sub.planKey,
+                                amount: rupees,
+                                date: new Date(rc.chargedAt || rc.createdAt).toISOString(),
+                            })
+                        }
+                    })
+                } else if (sub.paidCount >= 2 && inRange(sub.currentStartAt)) {
+                    renewedCount++
+                    if (includeDetails && sub.currentStartAt) {
+                        renewedList.push({
+                            name,
+                            email,
+                            planKey: sub.planKey,
+                            amount: 0,
+                            date: new Date(sub.currentStartAt).toISOString(),
+                        })
+                    }
+                }
+
+                // 3. Cancelled / Halted due in window without renewing
+                const isCancelledOrHalted =
+                    sub.status === "CANCELLED" ||
+                    sub.status === "CANCEL_REQUESTED" ||
+                    sub.status === "HALTED" ||
+                    sub.cancelledAt !== null ||
+                    sub.cancelRequestedAt !== null
+                const endAt = getEffectiveEndDate(sub)
+                if (renewalCharges.length === 0 && endAt && inRange(endAt)) {
+                    if (isCancelledOrHalted) {
+                        notRenewedCount++
+                        if (includeDetails) {
+                            const accessInfo = computeAccessLossInfo(sub, now)
+                            notRenewedList.push({
+                                name,
+                                email,
+                                planKey: sub.planKey,
+                                status: sub.status,
+                                endDate: endAt.toISOString(),
+                                accessEndsAt: accessInfo.accessEndsAt,
+                            })
+                        }
+                    } else if (sub.status === "ACTIVE" && endAt > now) {
+                        pendingUpcomingCount++
+                    }
+                }
+            })
+
+            // 4. Payment-not-captured issues in window
+            paymentIssueSubs.forEach((sub) => {
+                const name = sub.user?.name || "Member"
+                const email = sub.user?.email || "No Email"
+                const failedOrPendingCharges = sub.charges.filter(
+                    (c) => (c.status === "FAILED" || c.status === "CREATED") && inRange(c.createdAt)
+                )
+                const subIssueDate = sub.currentEndAt || sub.updatedAt
+                const isSubStatusIssue = (sub.status === "PENDING" || sub.status === "HALTED") && inRange(subIssueDate)
+
+                if (failedOrPendingCharges.length > 0 && !sub.charges.some((c) => c.status === "CAPTURED" && inRange(c.chargedAt || c.createdAt))) {
+                    const latestBad = failedOrPendingCharges[failedOrPendingCharges.length - 1]
+                    const rupees = latestBad.amount > 10000 ? Math.round(latestBad.amount / 100) : latestBad.amount
+                    paymentNotCapturedCount++
+                    paymentNotCapturedAmount += rupees
+                    seenNotCapturedSubIds.add(sub.id)
+                    if (includeDetails) {
+                        const accessInfo = computeAccessLossInfo(sub, now)
+                        notCapturedList.push({
+                            name,
+                            email,
+                            planKey: sub.planKey,
+                            status: sub.status,
+                            reason: latestBad.failureReason || (latestBad.status === "FAILED" ? "Charge failed" : "Payment not captured"),
+                            amount: rupees,
+                            date: new Date(latestBad.createdAt).toISOString(),
+                            accessEndsAt: accessInfo.accessEndsAt,
+                        })
+                    }
+                } else if (isSubStatusIssue && !seenNotCapturedSubIds.has(sub.id)) {
+                    const fallbackAmt = sub.planKey === "YEARLY" ? 7200 : sub.planKey === "MONTHLY" ? 900 : 2100
+                    paymentNotCapturedCount++
+                    paymentNotCapturedAmount += fallbackAmt
+                    seenNotCapturedSubIds.add(sub.id)
+                    if (includeDetails) {
+                        const accessInfo = computeAccessLossInfo(sub, now)
+                        notCapturedList.push({
+                            name,
+                            email,
+                            planKey: sub.planKey,
+                            status: sub.status,
+                            reason: sub.status === "HALTED" ? "Retries exhausted" : "Renewal payment pending",
+                            amount: fallbackAmt,
+                            date: new Date(subIssueDate).toISOString(),
+                            accessEndsAt: accessInfo.accessEndsAt,
+                        })
+                    }
+                }
+            })
+
+            // 5. Webinar signups in window (SUCCESS payments + deduplicated registrations)
+            let webinarSignupsCount = 0
+            let webinarRevenue = 0
+            const seenWebinarKeys = new Set<string>()
+            const webinarList: Array<{ name: string; email: string; eventId: string; amount: number; date: string }> = []
+
+            webinarPayments.forEach((p) => {
+                const txDate = p.paidAt || p.createdAt
+                if (!inRange(txDate)) return
+                const email = (p.user?.email || "").toLowerCase().trim()
+                if (email) seenWebinarKeys.add(`${email}|${p.eventId}`)
+                const rupees = p.amount > 10000 ? Math.round(p.amount / 100) : p.amount
+                webinarSignupsCount++
+                webinarRevenue += rupees
+                if (includeDetails) {
+                    webinarList.push({
+                        name: p.user?.name || "Attendee",
+                        email: p.user?.email || "No Email",
+                        eventId: p.eventId,
+                        amount: rupees,
+                        date: new Date(txDate).toISOString(),
+                    })
+                }
+            })
+
+            webinarRegistrations.forEach((r) => {
+                if (!inRange(r.createdAt)) return
+                const key = `${r.email.toLowerCase().trim()}|${r.seminarSlug}`
+                if (seenWebinarKeys.has(key)) return
+                seenWebinarKeys.add(key)
+                webinarSignupsCount++
+                if (includeDetails) {
+                    webinarList.push({
+                        name: r.name,
+                        email: r.email,
+                        eventId: r.seminarSlug,
+                        amount: 0,
+                        date: new Date(r.createdAt).toISOString(),
+                    })
+                }
+            })
+
+            const dueForRenewalCount = renewedCount + notRenewedCount
+            const retentionRatePct =
+                dueForRenewalCount > 0 ? Math.round((renewedCount / dueForRenewalCount) * 1000) / 10 : null
+
+            return {
+                weekStart: startStr,
+                weekEnd: endStr,
+                weekLabel: formatWeekRangeLabel(startStr, endStr),
+                dueForRenewalCount,
+                renewedCount,
+                notRenewedCount,
+                pendingUpcomingCount,
+                retentionRatePct,
+                renewalRevenue,
+                newSubscriptionsCount,
+                newSubscriptionRevenue,
+                webinarSignupsCount,
+                webinarRevenue,
+                paymentNotCapturedCount,
+                paymentNotCapturedAmount,
+                totalRevenue: newSubscriptionRevenue + renewalRevenue + webinarRevenue,
+                ...(includeDetails
+                    ? {
+                          details: {
+                              renewed: renewedList,
+                              notRenewed: notRenewedList,
+                              newSubscriptions: newSubsList,
+                              webinarSignups: webinarList,
+                              paymentNotCaptured: notCapturedList,
+                          },
+                      }
+                    : {}),
+            }
+        }
+
+        const weeklyHistory = Array.from({ length: 26 }, (_, idx) => {
+            const wStart = addDaysToDateString(currentMonday, -idx * 7)
+            const wEnd = addDaysToDateString(wStart, 6)
+            return computeWindowMetrics(wStart, wEnd, false)
+        })
+
+        const selectedWeek = computeWindowMetrics(activeWeekStart, activeWeekEnd, true)
+
         return NextResponse.json({
             success: true,
             data: {
@@ -507,6 +955,10 @@ export async function GET(request: NextRequest) {
                 selectedTimeframe: timeframe,
                 selectedMonth: selectedMonth || null,
                 monthlySales: [...activeMonthlySales].reverse(),
+                weeklyAnalytics: {
+                    selectedWeek,
+                    weeklyHistory,
+                },
                 kpis: {
                     averageLtv,
                     totalRevenue,
