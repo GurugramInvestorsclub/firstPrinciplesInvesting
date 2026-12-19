@@ -88,6 +88,28 @@ function getEffectiveEndDate(sub: {
     return end
 }
 
+/**
+ * Returns the true cycle/termination date for retention & due-date checks.
+ * If a subscription halted or ended earlier (e.g., endedAt = Sep 24 while currentEndAt = Dec 19),
+ * endedAt is used so already-terminated subscriptions are not counted in future months/weeks.
+ */
+function getEffectiveCycleOrTerminationDate(sub: {
+    status: string
+    endedAt: Date | null
+    currentEndAt: Date | null
+    currentStartAt: Date | null
+    planKey: string
+}): Date | null {
+    const cycleEnd = getEffectiveEndDate(sub)
+    if (sub.endedAt && (sub.status === "HALTED" || sub.status === "CANCELLED" || sub.status === "EXPIRED")) {
+        const ended = new Date(sub.endedAt)
+        if (!cycleEnd || ended < cycleEnd) {
+            return ended
+        }
+    }
+    return cycleEnd
+}
+
 function computeAccessLossInfo(
     sub: {
         status: string
@@ -268,10 +290,39 @@ export async function GET(request: NextRequest) {
             filteredMonths = filteredMonths.filter((m) => m === selectedMonth)
         }
 
+        // Build user-level subscription index to detect re-subscribers
+        // (prevents counting a user who switched to a new subscription row as churned)
+        const subsByUserId = new Map<string, typeof subscriptions>()
+        subscriptions.forEach((s) => {
+            const list = subsByUserId.get(s.userId) || []
+            list.push(s)
+            subsByUserId.set(s.userId, list)
+        })
+
+        const hasUserResubscribedNear = (sub: (typeof subscriptions)[number], endAt: Date | null): boolean => {
+            if (!endAt) return false
+            const userSubs = subsByUserId.get(sub.userId) || []
+            const windowStart = new Date(endAt.getTime() - 7 * 24 * 60 * 60 * 1000)
+            const windowEnd = new Date(endAt.getTime() + 30 * 24 * 60 * 60 * 1000)
+
+            return userSubs.some((other) => {
+                if (other.id === sub.id) return false
+                const otherCaptured = other.charges.filter((c) => c.status === "CAPTURED")
+                const otherHasPaid = otherCaptured.length > 0 || other.paidCount > 0 || other.status === "ACTIVE" || other.status === "AUTHENTICATED"
+                if (!otherHasPaid) return false
+
+                const otherStart = otherCaptured[0]?.chargedAt || otherCaptured[0]?.createdAt || other.currentStartAt || other.createdAt
+                const otherEnd = getEffectiveEndDate(other)
+                const startedNearEnd = otherStart >= windowStart && otherStart <= windowEnd
+                const coversPastEnd = otherEnd !== null && otherEnd > endAt
+                return startedNearEnd || coversPastEnd
+            })
+        }
+
         // ==========================================
         // RETENTION RATE METRICS BY MONTH
         // ==========================================
-        // A renewal charge (2nd, 3rd, etc.) is mapped to the month in which it was charged.
+        // A renewal charge (2nd, 3rd, etc. CAPTURED charge) is mapped to the month in which it was charged.
         const monthlyRetentionData = filteredMonths.map((monthKey) => {
             const [yearStr, monthStr] = monthKey.split("-")
             const monthEnd = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10), 0, 23, 59, 59, 999)
@@ -279,23 +330,23 @@ export async function GET(request: NextRequest) {
             let cancelled = 0
 
             subscriptions.forEach((sub) => {
-                // Check if any renewal charge (index >= 1, i.e., 2nd charge onwards) happened in this month
-                const renewalChargesInMonth = sub.charges.filter((c, idx) => {
-                    if (idx === 0) return false // 1st charge is initial purchase
+                const capturedCharges = sub.charges.filter((c) => c.status === "CAPTURED")
+                const renewalChargesInMonth = capturedCharges.filter((c, idx) => {
+                    if (idx === 0) return false // 1st CAPTURED charge is initial purchase
                     const date = c.chargedAt || c.createdAt
                     return date && getMonthKey(new Date(date)) === monthKey
                 })
 
                 if (renewalChargesInMonth.length > 0) {
                     retained += renewalChargesInMonth.length
-                } else if (sub.paidCount >= 2) {
+                } else if (sub.paidCount >= 2 && capturedCharges.length === 0) {
                     const startAt = sub.currentStartAt ? new Date(sub.currentStartAt) : null
                     if (startAt && getMonthKey(startAt) === monthKey) {
                         retained++
                     }
                 }
 
-                // Check if cancelled in this month and endAt <= monthEnd
+                // Check if cancelled/halted with effective end in this month (and user did not re-subscribe)
                 const isCancelled =
                     sub.status === "CANCELLED" ||
                     sub.status === "CANCEL_REQUESTED" ||
@@ -303,8 +354,15 @@ export async function GET(request: NextRequest) {
                     sub.cancelledAt !== null ||
                     sub.cancelRequestedAt !== null
 
-                const endAt = sub.currentEndAt ? new Date(sub.currentEndAt) : null
-                if (isCancelled && endAt && endAt <= monthEnd && getMonthKey(endAt) === monthKey) {
+                const endAt = getEffectiveCycleOrTerminationDate(sub)
+                if (
+                    renewalChargesInMonth.length === 0 &&
+                    isCancelled &&
+                    endAt &&
+                    endAt <= monthEnd &&
+                    getMonthKey(endAt) === monthKey &&
+                    !hasUserResubscribedNear(sub, endAt)
+                ) {
                     cancelled++
                 }
             })
@@ -329,7 +387,8 @@ export async function GET(request: NextRequest) {
         let initialCycleActiveCount = 0
 
         subscriptions.forEach((sub) => {
-            const hasRenewed = sub.paidCount >= 2 || sub.charges.length >= 2
+            const capturedCharges = sub.charges.filter((c) => c.status === "CAPTURED")
+            const hasRenewed = sub.paidCount >= 2 || capturedCharges.length >= 2
             const isCancelled =
                 sub.status === "CANCELLED" ||
                 sub.status === "CANCEL_REQUESTED" ||
@@ -337,14 +396,16 @@ export async function GET(request: NextRequest) {
                 sub.cancelledAt !== null ||
                 sub.cancelRequestedAt !== null
 
-            const endAt = sub.currentEndAt ? new Date(sub.currentEndAt) : null
+            const endAt = getEffectiveCycleOrTerminationDate(sub)
             const isPastDue = endAt ? endAt <= now : false
 
             if (hasRenewed) {
                 renewedCount++
             } else if (isCancelled) {
                 if (isPastDue) {
-                    renewalCancelledPastDueCount++
+                    if (!hasUserResubscribedNear(sub, endAt)) {
+                        renewalCancelledPastDueCount++
+                    }
                 } else {
                     cancellationPendingFutureCount++
                     initialCycleActiveCount++
@@ -713,11 +774,12 @@ export async function GET(request: NextRequest) {
             subscriptions.forEach((sub) => {
                 const name = sub.user?.name || "Member"
                 const email = sub.user?.email || "No Email"
+                const capturedCharges = sub.charges.filter((c) => c.status === "CAPTURED")
 
-                // 1. New subscriptions (first charge or manual grant in window)
-                if (sub.charges && sub.charges.length > 0) {
-                    const first = sub.charges[0]
-                    if ((first.status === "CAPTURED" || first.status === "CREATED") && inRange(first.chargedAt || first.createdAt)) {
+                // 1. New subscriptions (first CAPTURED charge or manual grant in window)
+                if (capturedCharges.length > 0) {
+                    const first = capturedCharges[0]
+                    if (inRange(first.chargedAt || first.createdAt)) {
                         const rupees = first.amount > 10000 ? Math.round(first.amount / 100) : first.amount
                         newSubscriptionsCount++
                         newSubscriptionRevenue += rupees
@@ -731,7 +793,7 @@ export async function GET(request: NextRequest) {
                             })
                         }
                     }
-                } else {
+                } else if (sub.charges.length === 0) {
                     const notesObj =
                         sub.notes && typeof sub.notes === "object" && !Array.isArray(sub.notes)
                             ? (sub.notes as Record<string, unknown>)
@@ -753,9 +815,9 @@ export async function GET(request: NextRequest) {
                     }
                 }
 
-                // 2. Renewals (2nd+ charge in window)
-                const renewalCharges = sub.charges.filter(
-                    (c, idx) => idx >= 1 && c.status === "CAPTURED" && inRange(c.chargedAt || c.createdAt)
+                // 2. Renewals (2nd+ CAPTURED charge in window)
+                const renewalCharges = capturedCharges.filter(
+                    (c, idx) => idx >= 1 && inRange(c.chargedAt || c.createdAt)
                 )
                 if (renewalCharges.length > 0) {
                     renewalCharges.forEach((rc) => {
@@ -772,7 +834,7 @@ export async function GET(request: NextRequest) {
                             })
                         }
                     })
-                } else if (sub.paidCount >= 2 && inRange(sub.currentStartAt)) {
+                } else if (sub.paidCount >= 2 && capturedCharges.length === 0 && inRange(sub.currentStartAt)) {
                     renewedCount++
                     if (includeDetails && sub.currentStartAt) {
                         renewedList.push({
@@ -785,27 +847,29 @@ export async function GET(request: NextRequest) {
                     }
                 }
 
-                // 3. Cancelled / Halted due in window without renewing
+                // 3. Cancelled / Halted due in window without renewing (using true termination/cycle end date, excluding re-subscribers)
                 const isCancelledOrHalted =
                     sub.status === "CANCELLED" ||
                     sub.status === "CANCEL_REQUESTED" ||
                     sub.status === "HALTED" ||
                     sub.cancelledAt !== null ||
                     sub.cancelRequestedAt !== null
-                const endAt = getEffectiveEndDate(sub)
+                const endAt = getEffectiveCycleOrTerminationDate(sub)
                 if (renewalCharges.length === 0 && endAt && inRange(endAt)) {
                     if (isCancelledOrHalted) {
-                        notRenewedCount++
-                        if (includeDetails) {
-                            const accessInfo = computeAccessLossInfo(sub, now)
-                            notRenewedList.push({
-                                name,
-                                email,
-                                planKey: sub.planKey,
-                                status: sub.status,
-                                endDate: endAt.toISOString(),
-                                accessEndsAt: accessInfo.accessEndsAt,
-                            })
+                        if (!hasUserResubscribedNear(sub, endAt)) {
+                            notRenewedCount++
+                            if (includeDetails) {
+                                const accessInfo = computeAccessLossInfo(sub, now)
+                                notRenewedList.push({
+                                    name,
+                                    email,
+                                    planKey: sub.planKey,
+                                    status: sub.status,
+                                    endDate: endAt.toISOString(),
+                                    accessEndsAt: accessInfo.accessEndsAt,
+                                })
+                            }
                         }
                     } else if (sub.status === "ACTIVE" && endAt > now) {
                         pendingUpcomingCount++
@@ -820,7 +884,7 @@ export async function GET(request: NextRequest) {
                 const failedOrPendingCharges = sub.charges.filter(
                     (c) => (c.status === "FAILED" || c.status === "CREATED") && inRange(c.createdAt)
                 )
-                const subIssueDate = sub.currentEndAt || sub.updatedAt
+                const subIssueDate = getEffectiveCycleOrTerminationDate(sub) || sub.updatedAt
                 const isSubStatusIssue = (sub.status === "PENDING" || sub.status === "HALTED") && inRange(subIssueDate)
 
                 if (failedOrPendingCharges.length > 0 && !sub.charges.some((c) => c.status === "CAPTURED" && inRange(c.chargedAt || c.createdAt))) {

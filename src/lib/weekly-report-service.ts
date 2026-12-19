@@ -650,9 +650,19 @@ export async function generateReport(options: GenerateReportOptions = {}): Promi
       prisma.insightsSubscription.findMany({
         where: {
           currentEndAt: { gte: start, lte: end },
-          OR: [
-            { paidCount: { gte: 1 } },
-            { charges: { some: { status: "CAPTURED" } } },
+          AND: [
+            {
+              OR: [
+                { endedAt: null },
+                { endedAt: { gte: start } },
+              ],
+            },
+            {
+              OR: [
+                { paidCount: { gte: 1 } },
+                { charges: { some: { status: "CAPTURED" } } },
+              ],
+            },
           ],
           NOT: {
             charges: {
