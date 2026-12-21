@@ -2,17 +2,12 @@
 
 import { useCallback, useEffect, useState, use } from "react"
 import Link from "next/link"
-import { notFound } from "next/navigation"
 import { Key } from "lucide-react"
-import { isSuper30Enabled } from "@/lib/super30-config"
 import { ForumLayout } from "@/components/forum/ForumLayout"
 import { DiscussionDetail, TopicDetailData } from "@/components/forum/DiscussionDetail"
 import { ForumSkeleton } from "@/components/forum/ForumSkeleton"
 
 export default function Super30TopicDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  if (!isSuper30Enabled()) {
-    notFound()
-  }
   const resolvedParams = use(params)
   const { slug } = resolvedParams
 

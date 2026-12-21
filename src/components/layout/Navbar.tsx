@@ -7,7 +7,7 @@ import { useEffect, useState, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Menu, X } from "lucide-react"
 import { useSession } from "next-auth/react"
-import { isSuper30Enabled } from "@/lib/super30-config"
+import { useSuper30Enabled } from "@/app/providers"
 import { LinkPendingBar } from "@/components/ui/link-pending"
 
 export function Navbar() {
@@ -18,7 +18,7 @@ export function Navbar() {
     const [mobileOpen, setMobileOpen] = useState(false)
     const lastScrollY = useRef(0)
 
-    const super30Enabled = isSuper30Enabled()
+    const super30Enabled = useSuper30Enabled()
     const navLinks = [
         { href: "/insights", label: "Insights" },
         { href: "/insights/members-only", label: "Members" },

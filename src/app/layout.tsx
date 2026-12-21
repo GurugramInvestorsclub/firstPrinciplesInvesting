@@ -5,6 +5,7 @@ import { Cormorant_Garamond, JetBrains_Mono } from "next/font/google";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import "./globals.css";
 import { ThemeProvider } from "./providers";
+import { isSuper30Enabled } from "@/lib/super30-config";
 import { NoiseOverlay } from "@/components/ui/NoiseOverlay";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
@@ -83,6 +84,7 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          super30Enabled={isSuper30Enabled()}
         >
           {children}
           <NoiseOverlay />
