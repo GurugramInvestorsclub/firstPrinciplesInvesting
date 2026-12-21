@@ -5,10 +5,14 @@ import { singleSuper30Query, allSuper30ProgramsQuery } from "@/lib/sanity.querie
 import { Super30Program } from "@/lib/types"
 import { notFound } from "next/navigation"
 import { Super30NewDesign } from "@/components/super30/Super30NewDesign"
+import { isSuper30Enabled } from "@/lib/super30-config"
 
 export const revalidate = 60
 
 export async function generateMetadata() {
+    if (!isSuper30Enabled()) {
+        return { title: "Not Found", robots: { index: false, follow: false } }
+    }
     let program = await client.fetch<Super30Program>(
         singleSuper30Query,
         { slug: "super-30-batch-4" },
@@ -37,6 +41,9 @@ export async function generateMetadata() {
 }
 
 export default async function Super30V1Page() {
+    if (!isSuper30Enabled()) {
+        notFound()
+    }
     let program = await client.fetch<Super30Program>(
         singleSuper30Query,
         { slug: "super-30-batch-4" },

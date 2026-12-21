@@ -5,6 +5,7 @@ import { singleSuper30Query } from "@/lib/sanity.queries"
 import { Super30Program } from "@/lib/types"
 import { notFound } from "next/navigation"
 import { Super30NewDesign } from "@/components/super30/Super30NewDesign"
+import { isSuper30Enabled } from "@/lib/super30-config"
 
 export const revalidate = 60
 
@@ -22,6 +23,9 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props) {
+    if (!isSuper30Enabled()) {
+        return { title: "Not Found", robots: { index: false, follow: false } }
+    }
     const { slug } = await params
     const program = await client.fetch<Super30Program>(singleSuper30Query, { slug }, { next: { revalidate: 60 } })
 
@@ -38,6 +42,9 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Super30V1SlugPage({ params }: Props) {
+    if (!isSuper30Enabled()) {
+        notFound()
+    }
     const { slug } = await params
     const program = await client.fetch<Super30Program>(singleSuper30Query, { slug }, { next: { revalidate: 60 } })
 

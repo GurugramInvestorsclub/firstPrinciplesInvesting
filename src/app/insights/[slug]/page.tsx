@@ -25,6 +25,7 @@ import { notFound } from "next/navigation"
 import { getStartOfTodayKolkata } from "@/lib/utils"
 import { isAdminAuthenticated } from "@/lib/admin-auth"
 import { AdminPreviewToolbar } from "@/components/insights/AdminPreviewToolbar"
+import { isSuper30Enabled } from "@/lib/super30-config"
 import { ArticleUpdatesBlock } from "@/components/insights/ArticleUpdatesBlock"
 import { ArticleDisclaimer } from "@/components/insights/ArticleDisclaimer"
 import { GiftArticleUnlockCard } from "@/components/insights/GiftArticleUnlockCard"
@@ -83,12 +84,15 @@ export default async function InsightPage({ params, searchParams }: Props) {
         .then((currentSession) => getArticleRating(slug, currentSession?.user?.id))
 
     // Everything that decides what the reader may see is awaited here, before any content is rendered.
+    const super30Enabled = isSuper30Enabled()
     const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus, paragraphSpacingPx] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug }, { next: { revalidate: 60 } }),
         sessionPromise,
         accessPromise,
         client.fetch<Event[]>(eventsQuery, { startOfDay }, { next: { revalidate: 60 } }),
-        client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } }),
+        super30Enabled
+            ? client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } })
+            : Promise.resolve([]),
         isAdminAuthenticated(),
         getPublicLeadGateStatus(slug),
         getArticleParagraphSpacingPx(),

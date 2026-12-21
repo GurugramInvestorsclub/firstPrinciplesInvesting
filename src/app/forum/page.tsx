@@ -1,13 +1,15 @@
 import Link from "next/link"
 import { ShieldCheck, Sparkles, ArrowRight, Compass } from "lucide-react"
 import { ForumLayout } from "@/components/forum/ForumLayout"
+import { isSuper30Enabled } from "@/lib/super30-config"
 
 export const metadata = {
   title: "Community Forums | First Principles Investing",
-  description: "Private investment research forums for Subscribers and Super 30 Cohort members.",
+  description: "Private investment research forums for Insights Subscribers.",
 }
 
 export default function ForumHubPage() {
+  const super30Enabled = isSuper30Enabled()
   return (
     <ForumLayout>
       {/* Header */}
@@ -51,13 +53,16 @@ export default function ForumHubPage() {
             lineHeight: "1.6",
           }}
         >
-          Structured investment discussions, business analysis, and thesis debate for Super 30 members and Insights subscribers.
+          {super30Enabled
+            ? "Structured investment discussions, business analysis, and thesis debate for Super 30 members and Insights subscribers."
+            : "Structured investment discussions, business analysis, and thesis debate for Insights subscribers."}
         </p>
       </div>
 
       {/* Forum Cards Grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "24px" }}>
         {/* Card 1: Super 30 Forum */}
+        {super30Enabled && (
         <div
           style={{
             background: "var(--forum-surface)",
@@ -130,6 +135,7 @@ export default function ForumHubPage() {
             </Link>
           </div>
         </div>
+        )}
 
         {/* Card 2: Subscribers Forum */}
         <div

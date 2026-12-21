@@ -5,6 +5,7 @@ import { singleSuper30Query, testimonialsQuery } from "@/lib/sanity.queries"
 import { Super30Program, Testimonial } from "@/lib/types"
 import { notFound } from "next/navigation"
 import { Cormorant_Garamond, JetBrains_Mono } from "next/font/google"
+import { isSuper30Enabled } from "@/lib/super30-config"
 
 import { Super30Landing } from "@/components/super30/landing/Super30Landing"
 
@@ -39,6 +40,9 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props) {
+    if (!isSuper30Enabled()) {
+        return { title: "Not Found", robots: { index: false, follow: false } }
+    }
     const { slug } = await params
     const program = await client.fetch<Super30Program>(singleSuper30Query, { slug }, { next: { revalidate: 60 } })
 
@@ -55,6 +59,9 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Super30Page({ params }: Props) {
+    if (!isSuper30Enabled()) {
+        notFound()
+    }
     const { slug } = await params
     const program = await client.fetch<Super30Program>(singleSuper30Query, { slug }, { next: { revalidate: 60 } })
 

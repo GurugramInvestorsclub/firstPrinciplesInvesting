@@ -4,5 +4,8 @@ Disallow: /api/
 Disallow: /admin/
 Disallow: /dashboard/
 Disallow: /read/
+Disallow: /super30/
+Disallow: /super30v1/
+Disallow: /forum/super30/
 
 Sitemap: https://www.firstprinciplesinvesting.in/sitemap.xml

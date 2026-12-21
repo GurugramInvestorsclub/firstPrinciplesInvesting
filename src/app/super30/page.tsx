@@ -6,10 +6,15 @@ import { Super30Program } from "@/lib/types"
 import Link from "next/link"
 import { ArrowRight, Users, Calendar, Star } from "lucide-react"
 import { urlForImage } from "@/lib/sanity.image"
+import { notFound } from "next/navigation"
+import { isSuper30Enabled } from "@/lib/super30-config"
 
 export const revalidate = 60
 
 export default async function Super30IndexPage() {
+    if (!isSuper30Enabled()) {
+        notFound()
+    }
     const programs = await client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } })
 
     return (

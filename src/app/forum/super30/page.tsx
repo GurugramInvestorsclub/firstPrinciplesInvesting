@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { Key, CheckCircle2, AlertCircle } from "lucide-react"
+import { isSuper30Enabled } from "@/lib/super30-config"
 import { ForumLayout } from "@/components/forum/ForumLayout"
 import { ForumHeader } from "@/components/forum/ForumHeader"
 import { ForumSearchFilter, CategoryFilter, SortOption } from "@/components/forum/ForumSearchFilter"
@@ -12,6 +14,9 @@ import { ForumEmptyState } from "@/components/forum/ForumEmptyState"
 import { ForumSkeleton } from "@/components/forum/ForumSkeleton"
 
 export default function Super30ForumPage() {
+  if (!isSuper30Enabled()) {
+    notFound()
+  }
   const [topics, setTopics] = useState<ForumTopicData[]>([])
   const [authorized, setAuthorized] = useState<boolean | null>(null)
   const [requiresAuth, setRequiresAuth] = useState(false)
