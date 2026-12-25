@@ -5,6 +5,7 @@ import { Post, Recording } from "@/lib/types"
 import { InsightCard } from "@/components/cards/InsightCard"
 import { SearchInput } from "@/components/ui/search-input"
 import { getInsightsSubscriptionUiState, getCurrentInsightsMembershipForUser } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { InsightsSubscriptionCheckout } from "@/components/insights/InsightsSubscriptionCheckout"
 import { RenewSubscriptionButton } from "@/components/dashboard/RenewSubscriptionButton"
 import { RecordingsCarousel } from "@/components/insights/RecordingsCarousel"
@@ -81,13 +82,18 @@ export default async function MembersOnlyArchivePage({
         client.fetch<any[]>(subscriberNotesQuery, { search: search || null }, { next: { revalidate: 60 } })
     )
 
-    const [premiumPosts, ratingsMap, insightsMembership] = await Promise.all([
+    const [premiumPosts, ratingsMap, insightsMembership, subscriptionsPaused] = await Promise.all([
         client.fetch<Post[]>(subscriberPostsQuery, { search: search || null }, { next: { revalidate: 60 } }),
         getCachedArticleRatingsMap(),
         getCurrentInsightsMembershipForUser(session.user.id),
+        isSubscriptionsPaused(),
     ])
 
     const hasSubscriptionAccess = Boolean(paywallReady && insightsMembership?.hasAccess)
+
+    if (subscriptionsPaused && !hasSubscriptionAccess) {
+        redirect("/insights")
+    }
 
     const isPendingRenewal = insightsMembership?.status === "PENDING"
     const isHalted = insightsMembership?.status === "HALTED"

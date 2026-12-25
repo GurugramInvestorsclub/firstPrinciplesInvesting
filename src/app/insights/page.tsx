@@ -8,6 +8,7 @@ import { LeadMagnetCard } from "@/components/cards/LeadMagnetCard"
 import { SearchInput } from "@/components/ui/search-input"
 import { InsightsAnimations } from "@/components/insights/InsightsAnimations"
 import { getInsightsSubscriptionUiState, getCurrentInsightsMembershipForUser } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { InsightsSubscribeButton } from "@/components/insights/InsightsSubscribeButton"
 import { RenewSubscriptionButton } from "@/components/dashboard/RenewSubscriptionButton"
 import { getArticleRatingsMap } from "@/app/actions/ratings"
@@ -43,11 +44,12 @@ export default async function InsightsPage({
           ])
     const leadMagnetsPromise = client.fetch<LeadMagnet[]>(allLeadMagnetsQuery, {}, { next: { revalidate: 60 } }).catch(() => [])
 
-    const [session, sanityResult, ratingsMap, leadMagnets] = await Promise.all([
+    const [session, sanityResult, ratingsMap, leadMagnets, subscriptionsPaused] = await Promise.all([
         sessionPromise,
         sanityPromise,
         getArticleRatingsMap(),
         leadMagnetsPromise,
+        isSubscriptionsPaused(),
     ])
 
 
@@ -57,6 +59,7 @@ export default async function InsightsPage({
     const isRenewalRequired = isPendingRenewal || isHalted
 
     const hasSubscriptionAccess = Boolean(paywallReady && insightsMembership?.hasAccess)
+    const hideSubscriptionUiForVisitor = subscriptionsPaused && !hasSubscriptionAccess
 
     const gridPosts = search
         ? (sanityResult as Post[])
@@ -87,7 +90,7 @@ export default async function InsightsPage({
                             </h1>
 
                             {/* Bonus section */}
-                            <BonusMarquee />
+                            {!hideSubscriptionUiForVisitor && <BonusMarquee />}
 
                             {/* CTA Area */}
                             {isRenewalRequired ? (
@@ -119,20 +122,29 @@ export default async function InsightsPage({
                                         >
                                             Go to Members Page
                                         </Link>
-                                    ) : (
+                                    ) : !hideSubscriptionUiForVisitor ? (
                                         <InsightsSubscribeButton
                                             paywallReady={paywallReady}
                                             session={session}
                                             buttonText="Subscribe for ₹23/day"
                                             className="inline-flex items-center justify-center rounded-[10px] bg-gold text-[#16161C] px-7 py-3.5 font-semibold tracking-wide hover:brightness-[1.06] motion-safe:hover:-translate-y-[1px] transition-[transform,filter] duration-150 ease-out text-center shadow-lg shadow-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#1A1A1A] cursor-pointer"
                                         />
+                                    ) : (
+                                        <a
+                                            href="#free-research"
+                                            className="inline-flex items-center justify-center rounded-[10px] bg-gold text-[#16161C] px-7 py-3.5 font-semibold tracking-wide hover:brightness-[1.06] motion-safe:hover:-translate-y-[1px] transition-[transform,filter] duration-150 ease-out text-center shadow-lg shadow-gold/10"
+                                        >
+                                            Explore Free Insights
+                                        </a>
                                     )}
                                 </div>
                             )}
-                            <div className="flex items-center gap-2 text-xs md:text-sm text-white/60 font-medium pt-2">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-                                {hasSubscriptionAccess ? "Active Membership Status" : "50+ members have joined in the last month"}
-                            </div>
+                            {!hideSubscriptionUiForVisitor && (
+                                <div className="flex items-center gap-2 text-xs md:text-sm text-white/60 font-medium pt-2">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+                                    {hasSubscriptionAccess ? "Active Membership Status" : "50+ members have joined in the last month"}
+                                </div>
+                            )}
                         </div>
                     </section>
 
@@ -142,6 +154,7 @@ export default async function InsightsPage({
                     </div>
 
                     {/* SECTION 2 — WHAT YOU GET AS A SUBSCRIBER */}
+                    {!hideSubscriptionUiForVisitor && (
                     <section className="py-24 bg-[#0A0A0F]">
                         <div className="container max-w-7xl mx-auto px-6">
                             <div className="mb-16 text-center md:text-left">
@@ -206,6 +219,7 @@ export default async function InsightsPage({
                             </div>
                         </div>
                     </section>
+                    )}
 
                     {/* COMPLIMENTARY SPECIAL REPORTS & TOOLKITS */}
                     {leadMagnets && leadMagnets.length > 0 && (
@@ -244,7 +258,7 @@ export default async function InsightsPage({
                             <div className="space-y-16">
                                 <div className="grid gap-x-8 gap-y-16 md:grid-cols-2 lg:grid-cols-3">
                                     {publicPosts.slice(0, 3).map((post) => (
-                                        <InsightCard key={post.slug.current} post={post} showSubscriberBadge={paywallReady} hasSubscriptionAccess={hasSubscriptionAccess} ratingStats={ratingsMap[post.slug.current]} />
+                                        <InsightCard key={post.slug.current} post={post} showSubscriberBadge={paywallReady && !hideSubscriptionUiForVisitor} hasSubscriptionAccess={hasSubscriptionAccess} ratingStats={ratingsMap[post.slug.current]} />
                                     ))}
                                 </div>
                                 <div className="flex justify-center">
@@ -261,6 +275,7 @@ export default async function InsightsPage({
                     </section>
 
                     {/* SECTION 4 — YOU SHOULD SUBSCRIBE NOW, IF: */}
+                    {!hideSubscriptionUiForVisitor && (
                     <section className="py-32 border-y border-white/5 bg-[#07070C]">
                         <div className="container max-w-7xl mx-auto px-6">
                             <div className="text-center mb-20">
@@ -331,6 +346,7 @@ export default async function InsightsPage({
                             </div>
                         </div>
                     </section>
+                    )}
 
                     {/* SECTION 5 — MEET RAHUL RAO, CFA */}
                     <section className="py-32 bg-bg-deep relative">
@@ -377,14 +393,14 @@ export default async function InsightsPage({
                                             >
                                                 Go to Members Page
                                             </Link>
-                                        ) : (
+                                        ) : !hideSubscriptionUiForVisitor ? (
                                             <InsightsSubscribeButton
                                                 paywallReady={paywallReady}
                                                 session={session}
                                                 buttonText="Subscribe now for just ₹23 per day"
                                                 className="inline-flex items-center justify-center rounded-sm bg-gold text-bg-deep px-6 py-3 font-bold tracking-wide transition-all duration-300 hover:bg-gold-muted hover:scale-[1.02] text-center cursor-pointer"
                                             />
-                                        )}
+                                        ) : null}
                                     </div>
                                 </div>
                             </div>
@@ -392,12 +408,14 @@ export default async function InsightsPage({
                     </section>
 
                     {/* Sticky Footer Conversion Bar */}
-                    <StickyFooterCheckout
-                        paywallReady={paywallReady}
-                        hasSubscriptionAccess={hasSubscriptionAccess && !isRenewalRequired}
-                        session={session}
-                        plans={subscriptionUi.plans}
-                    />
+                    {!hideSubscriptionUiForVisitor && (
+                        <StickyFooterCheckout
+                            paywallReady={paywallReady}
+                            hasSubscriptionAccess={hasSubscriptionAccess && !isRenewalRequired}
+                            session={session}
+                            plans={subscriptionUi.plans}
+                        />
+                    )}
 
                 </InsightsAnimations>
             </main>

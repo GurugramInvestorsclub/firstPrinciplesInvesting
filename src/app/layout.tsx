@@ -6,6 +6,7 @@ import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import "./globals.css";
 import { ThemeProvider } from "./providers";
 import { isSuper30Enabled } from "@/lib/super30-config";
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config";
 import { NoiseOverlay } from "@/components/ui/NoiseOverlay";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
@@ -64,11 +65,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const subscriptionsPaused = await isSubscriptionsPaused();
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -85,6 +87,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
           super30Enabled={isSuper30Enabled()}
+          subscriptionsPaused={subscriptionsPaused}
         >
           {children}
           <NoiseOverlay />

@@ -6,6 +6,7 @@ import {
 } from "@/lib/brevo-crm-service"
 import { sendAbandonedCartRecoveryEmail } from "@/lib/abandoned-cart-email"
 import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 
 const ABANDONED_CART_GRACE_MINUTES = 15
 const DEFAULT_LOOKBACK_DAYS = 7
@@ -228,6 +229,18 @@ export async function runAbandonedCartRecoverySweep(options?: {
   lookbackDays?: number
 }): Promise<AbandonedCartSweepResult> {
   await ensureAbandonedCartTableExists()
+
+  if (await isSubscriptionsPaused()) {
+    return {
+      conversionsReconciledCount: 0,
+      discoveredCount: 0,
+      emailsSentCount: 0,
+      emailsFailedCount: 0,
+      skippedConvertedCount: 0,
+      skippedCooldownCount: 0,
+      brevoRemovedCount: 0,
+    }
+  }
 
   const graceMinutes = options?.graceMinutes ?? ABANDONED_CART_GRACE_MINUTES
   const lookbackDays = options?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS

@@ -2,14 +2,25 @@ import Link from "next/link"
 import { ShieldCheck, Sparkles, ArrowRight, Compass } from "lucide-react"
 import { ForumLayout } from "@/components/forum/ForumLayout"
 import { isSuper30Enabled } from "@/lib/super30-config"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
+import { auth } from "@/auth"
+import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
 
 export const metadata = {
   title: "Community Forums | First Principles Investing",
   description: "Private investment research forums for Insights Subscribers.",
 }
 
-export default function ForumHubPage() {
+export default async function ForumHubPage() {
   const super30Enabled = isSuper30Enabled()
+  const [subscriptionsPaused, session] = await Promise.all([
+    isSubscriptionsPaused(),
+    auth(),
+  ])
+  const hasSubscriptionAccess = session?.user?.id
+    ? await userHasInsightsAccess(session.user.id)
+    : false
+  const showSubscribersForum = !subscriptionsPaused || hasSubscriptionAccess
   return (
     <ForumLayout>
       {/* Header */}
@@ -138,6 +149,7 @@ export default function ForumHubPage() {
         )}
 
         {/* Card 2: Subscribers Forum */}
+        {showSubscribersForum && (
         <div
           style={{
             background: "var(--forum-surface)",
@@ -210,6 +222,7 @@ export default function ForumHubPage() {
             </Link>
           </div>
         </div>
+        )}
       </div>
     </ForumLayout>
   )

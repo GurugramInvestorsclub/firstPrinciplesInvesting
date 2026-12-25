@@ -6,6 +6,7 @@ import { Post } from "@/lib/types"
 import { InsightCard } from "@/components/cards/InsightCard"
 import { SearchInput } from "@/components/ui/search-input"
 import { getInsightsSubscriptionUiState, userHasInsightsAccess } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { getArticleRatingsMap } from "@/app/actions/ratings"
 import { auth } from "@/auth"
 import Link from "next/link"
@@ -29,7 +30,12 @@ export default async function InsightsArchivePage({
         ? client.fetch<Post[]>(postQuery, { search }, { next: { revalidate: 60 } })
         : client.fetch<Post[]>(allPostsQuery, {}, { next: { revalidate: 60 } })
 
-    const [session, gridPosts, ratingsMap] = await Promise.all([sessionPromise, sanityPromise, getArticleRatingsMap()])
+    const [session, gridPosts, ratingsMap, subscriptionsPaused] = await Promise.all([
+        sessionPromise,
+        sanityPromise,
+        getArticleRatingsMap(),
+        isSubscriptionsPaused(),
+    ])
 
     const hasSubscriptionAccess =
         paywallReady && session?.user?.id
@@ -73,7 +79,7 @@ export default async function InsightsArchivePage({
                     {publicPosts.length > 0 ? (
                         <div className="grid gap-x-8 gap-y-16 md:grid-cols-2 lg:grid-cols-3">
                             {publicPosts.map((post) => (
-                                <InsightCard key={post.slug.current} post={post} showSubscriberBadge={paywallReady} hasSubscriptionAccess={hasSubscriptionAccess} ratingStats={ratingsMap[post.slug.current]} />
+                                <InsightCard key={post.slug.current} post={post} showSubscriberBadge={paywallReady && (!subscriptionsPaused || hasSubscriptionAccess)} hasSubscriptionAccess={hasSubscriptionAccess} ratingStats={ratingsMap[post.slug.current]} />
                             ))}
                         </div>
                     ) : (

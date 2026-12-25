@@ -16,13 +16,14 @@ import { recentPostsQuery, upcomingEventsHomeQuery, testimonialsQuery, allSuper3
 import { Testimonial, Super30Program, Event } from "@/lib/types"
 import { getStartOfTodayKolkata } from "@/lib/utils"
 import { isSuper30Enabled } from "@/lib/super30-config"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 
 export const revalidate = 60 // revalidate every minute
 
 export default async function Home() {
   const startOfDay = getStartOfTodayKolkata().toISOString()
   const super30Enabled = isSuper30Enabled()
-  const [posts, events, testimonials, super30Programs, activeWebinar] = await Promise.all([
+  const [posts, events, testimonials, super30Programs, activeWebinar, subscriptionsPaused] = await Promise.all([
     client.fetch(recentPostsQuery, {}, { next: { revalidate: 60 } }),
     client.fetch(upcomingEventsHomeQuery, { startOfDay }, { next: { revalidate: 60 } }),
     client.fetch<Testimonial[]>(testimonialsQuery, {}, { next: { revalidate: 60 } }),
@@ -30,6 +31,7 @@ export default async function Home() {
       ? client.fetch<Super30Program[]>(allSuper30ProgramsQuery, {}, { next: { revalidate: 60 } }).catch(() => [])
       : Promise.resolve([]),
     client.fetch<Event | null>(activeWebinarQuery, { startOfDay }, { next: { revalidate: 60 } }).catch(() => null),
+    isSubscriptionsPaused(),
   ])
 
   const activeSuper30 = super30Enabled && super30Programs && super30Programs.length > 0 ? super30Programs[0] : undefined
@@ -45,7 +47,7 @@ export default async function Home() {
         <ProofStats />
         <ActiveWebinarSection event={activeWebinar ?? undefined} />
         {super30Enabled && <ActiveSuper30Section program={activeSuper30} />}
-        <MembershipPromoSection />
+        {!subscriptionsPaused && <MembershipPromoSection />}
         <Testimonials testimonials={testimonials} />
         <UpcomingEvents events={events} />
         <RecentInsights posts={posts} />

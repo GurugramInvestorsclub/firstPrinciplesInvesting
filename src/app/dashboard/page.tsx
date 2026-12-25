@@ -5,6 +5,7 @@ import { client } from "@/lib/sanity.client"
 import { prisma } from "@/lib/prisma"
 import { eventsQuery, pastEventsQuery, recordingsQuery, notesQuery } from "@/lib/sanity.queries"
 import { getCurrentInsightsMembershipForUser } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { ResearchDesk } from "@/components/dashboard/ResearchDesk"
 import { getArticleRatingsMap } from "@/app/actions/ratings"
 import { getStartOfTodayKolkata } from "@/lib/utils"
@@ -34,7 +35,7 @@ export default async function DashboardPage() {
     const startOfDay = getStartOfTodayKolkata().toISOString()
     
     // Fetch user membership status, Sanity contents, and user profile phone in parallel
-    const [insightsMembership, sanityPosts, upcomingEvents, pastEvents, recordings, notes, ratingsMap, dbUser] = await Promise.all([
+    const [insightsMembership, sanityPosts, upcomingEvents, pastEvents, recordings, notes, ratingsMap, dbUser, subscriptionsPaused] = await Promise.all([
         getCurrentInsightsMembershipForUser(userId),
         client.fetch<any[]>(dashboardPostsQuery, {}, { next: { revalidate: 60 } }),
         client.fetch<any[]>(eventsQuery, { startOfDay }, { next: { revalidate: 60 } }),
@@ -46,7 +47,16 @@ export default async function DashboardPage() {
             where: { id: userId },
             select: { phone: true },
         }),
+        isSubscriptionsPaused(),
     ])
+
+    const hasSubscriptionAccess = Boolean(insightsMembership?.hasAccess)
+    const hideSubscriberContent = subscriptionsPaused && !hasSubscriptionAccess
+    const visiblePosts = hideSubscriberContent
+        ? sanityPosts.filter((p) => p.access !== "subscriber")
+        : sanityPosts
+    const visibleRecordings = hideSubscriberContent ? [] : recordings
+    const visibleNotes = hideSubscriberContent ? [] : notes
 
     const subscriptionStatus = insightsMembership?.statusLabel || "Inactive"
     const isPendingRenewal = insightsMembership?.status === "PENDING"
@@ -82,12 +92,12 @@ export default async function DashboardPage() {
             subscriptionEnd={subscriptionEnd}
             cancelAtCycleEnd={insightsMembership?.cancelAtCycleEnd || false}
             onSignOut={handleSignOut}
-            initialPosts={sanityPosts}
+            initialPosts={visiblePosts}
             initialUpcomingEvents={upcomingEvents}
             initialPastEvents={pastEvents}
-            initialRecordings={recordings}
-            initialNotes={notes}
-            hasSubscriptionAccess={insightsMembership?.hasAccess || false}
+            initialRecordings={visibleRecordings}
+            initialNotes={visibleNotes}
+            hasSubscriptionAccess={hasSubscriptionAccess}
             ratingStatsMap={ratingsMap}
             isPendingRenewal={isPendingRenewal}
             isHalted={isHalted}

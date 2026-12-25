@@ -7,7 +7,7 @@ import { useEffect, useState, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Menu, X } from "lucide-react"
 import { useSession } from "next-auth/react"
-import { useSuper30Enabled } from "@/app/providers"
+import { useSuper30Enabled, useSubscriptionsPaused } from "@/app/providers"
 import { LinkPendingBar } from "@/components/ui/link-pending"
 
 export function Navbar() {
@@ -19,9 +19,32 @@ export function Navbar() {
     const lastScrollY = useRef(0)
 
     const super30Enabled = useSuper30Enabled()
+    const subscriptionsPaused = useSubscriptionsPaused()
+    const [hasMemberAccess, setHasMemberAccess] = useState(false)
+
+    useEffect(() => {
+        if (!subscriptionsPaused || !session?.user?.id) {
+            setHasMemberAccess(false)
+            return
+        }
+        let cancelled = false
+        fetch("/api/subscriptions/me")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (!cancelled && json?.success) {
+                    setHasMemberAccess(Boolean(json?.data?.membership?.hasAccess))
+                }
+            })
+            .catch(() => {})
+        return () => {
+            cancelled = true
+        }
+    }, [subscriptionsPaused, session?.user?.id])
+
+    const showMembersNav = !subscriptionsPaused || hasMemberAccess
     const navLinks = [
         { href: "/insights", label: "Insights" },
-        { href: "/insights/members-only", label: "Members" },
+        ...(showMembersNav ? [{ href: "/insights/members-only", label: "Members" }] : []),
         { href: "/events", label: "Events" },
         ...(super30Enabled ? [{ href: "/super30", label: "Super 30" }] : []),
         { href: "/ask", label: "Ask" },

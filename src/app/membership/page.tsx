@@ -1,4 +1,6 @@
 import { Metadata } from "next"
+import { notFound } from "next/navigation"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { Navbar } from "@/components/layout/Navbar"
 import { Footer } from "@/components/layout/Footer"
 import { HeroSection } from "@/components/membership/HeroSection"
@@ -35,6 +37,9 @@ export const metadata: Metadata = {
 }
 
 export default async function MembershipPage() {
+    if (await isSubscriptionsPaused()) {
+        notFound()
+    }
     // Fetch testimonials from Sanity
     const testimonials = await client.fetch<Testimonial[]>(testimonialsQuery, {}, { next: { revalidate: 60 } })
 

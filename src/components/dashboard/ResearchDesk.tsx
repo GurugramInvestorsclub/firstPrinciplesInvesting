@@ -9,6 +9,7 @@ import {
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { useSubscriptionsPaused } from "@/app/providers"
 import { mockReports, mockEvents } from "./mockData"
 import { HomeView } from "./HomeView"
 import { MembersOnlyView } from "./MembersOnlyView"
@@ -114,12 +115,15 @@ export function ResearchDesk({
         window.scrollTo({ top: 0, behavior: "smooth" })
     }
 
+    const subscriptionsPaused = useSubscriptionsPaused()
+    const hideSubscriberTabs = subscriptionsPaused && !hasSubscriptionAccess
+
     const navItems = [
         { id: "home", label: "Home", icon: Home },
-        { id: "members-only", label: "Members Only", icon: Star },
+        ...(!hideSubscriberTabs ? [{ id: "members-only", label: "Members Only", icon: Star }] : []),
         { id: "demergers", label: "Demerger Tracker", icon: GitFork },
         { id: "events", label: "Events", icon: Calendar },
-        { id: "forum", label: "Forum", icon: MessageSquare },
+        ...(!hideSubscriberTabs ? [{ id: "forum", label: "Forum", icon: MessageSquare }] : []),
         { id: "industry-research", label: "Industry Research", icon: Layers, isComingSoon: true },
         { id: "free-research", label: "Free Research", icon: BookOpen }
     ]

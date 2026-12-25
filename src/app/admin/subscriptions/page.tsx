@@ -198,6 +198,25 @@ export default function AdminSubscriptionsPage() {
   const [newSecondaryEmail, setNewSecondaryEmail] = useState("")
   const [submittingSecondary, setSubmittingSecondary] = useState(false)
 
+  // SEBI Pause & Relaunch State
+  const [pauseOverview, setPauseOverview] = useState<{
+    pauseState: { isPaused: boolean; pausedAt: string | null; resumedAt: string | null }
+    counts: {
+      activeRazorpay: number
+      authenticatedRazorpay: number
+      cancelRequested: number
+      pausedByAdmin: number
+      pausedOther: number
+      manualActive: number
+    }
+  } | null>(null)
+  const [runningPauseBatch, setRunningPauseBatch] = useState(false)
+  const [runningResumeBatch, setRunningResumeBatch] = useState(false)
+  const [pauseBatchReport, setPauseBatchReport] = useState<string | null>(null)
+  const [pauseBatchFailures, setPauseBatchFailures] = useState<
+    Array<{ id: string; email: string | null; razorpaySubscriptionId: string | null; error: string }>
+  >([])
+
   const handleAddSecondaryEmail = async (userId: string, emailToAdd: string) => {
     if (!emailToAdd.trim() || !emailToAdd.includes("@")) {
       window.alert("Please enter a valid email address.")
@@ -280,11 +299,21 @@ export default function AdminSubscriptionsPage() {
     setError(null)
 
     try {
-      const response = await fetch("/api/admin/subscriptions")
+      const [response, pauseRes] = await Promise.all([
+        fetch("/api/admin/subscriptions"),
+        fetch("/api/admin/subscriptions/pause-status"),
+      ])
       const payload = await response.json()
 
       if (!response.ok || !payload.success) {
         throw new Error(payload.error || "Failed to load subscriptions")
+      }
+
+      if (pauseRes.ok) {
+        const pauseJson = await pauseRes.json().catch(() => null)
+        if (pauseJson?.success && pauseJson.data) {
+          setPauseOverview(pauseJson.data)
+        }
       }
 
       setEnabled(Boolean(payload.data?.config?.enabled))
@@ -784,6 +813,84 @@ export default function AdminSubscriptionsPage() {
     document.body.removeChild(link)
   }, [filteredRows, statusFilter])
 
+  const handlePauseAllSubscriptions = async () => {
+    const activeCount = pauseOverview?.counts.activeRazorpay ?? 0
+    const manualCount = pauseOverview?.counts.manualActive ?? 0
+    const confirmed = window.confirm(
+      `Activate SEBI Pause Mode?\n\n` +
+        `• Immediately hides all subscription/member content, pricing, and CTAs for non-subscribers across the entire site.\n` +
+        `• Pauses ${activeCount} active Razorpay subscription(s) via Razorpay Pause API (autopay mandates are preserved).\n` +
+        `• Preserves full member access for all ${activeCount + manualCount} existing members.\n\n` +
+        `Continue?`
+    )
+    if (!confirmed) return
+
+    setRunningPauseBatch(true)
+    setPauseBatchReport(null)
+    setPauseBatchFailures([])
+    setActionMessage(null)
+
+    try {
+      const response = await fetch("/api/admin/subscriptions/pause-all", { method: "POST" })
+      const payload = await response.json()
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.message || payload.error || "Failed to pause subscriptions")
+      }
+
+      const d = payload.data
+      setPauseBatchReport(
+        `Paused ${d.pausedRazorpay} Razorpay autopay(s), preserved ${d.preservedManual} manual grant(s), ` +
+          `${d.alreadyPaused} already paused, skipped ${d.skippedAuthenticated} authenticated & ${d.skippedCancelRequested} cancel-requested.`
+      )
+      setPauseBatchFailures(d.failed || [])
+      await loadData()
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : "Failed to pause subscriptions")
+    } finally {
+      setRunningPauseBatch(false)
+    }
+  }
+
+  const handleResumeAllSubscriptions = async () => {
+    const pausedCount = pauseOverview?.counts.pausedByAdmin ?? 0
+    const confirmed = window.confirm(
+      `Relaunch Subscriptions?\n\n` +
+        `• Resumes ${pausedCount} admin-paused Razorpay subscription(s) via Razorpay Resume API (restores autopay billing).\n` +
+        `• Extends manual NEFT grants by the pause duration.\n` +
+        `• Restores /membership, Insights CTAs, and subscriber content visibility site-wide.\n\n` +
+        `Continue?`
+    )
+    if (!confirmed) return
+
+    setRunningResumeBatch(true)
+    setPauseBatchReport(null)
+    setPauseBatchFailures([])
+    setActionMessage(null)
+
+    try {
+      const response = await fetch("/api/admin/subscriptions/resume-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ extendManualGrants: true }),
+      })
+      const payload = await response.json()
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.message || payload.error || "Failed to resume subscriptions")
+      }
+
+      const d = payload.data
+      setPauseBatchReport(
+        `Relaunched! Resumed ${d.resumedRazorpay} Razorpay autopay(s) and extended ${d.extendedManual} manual grant(s).`
+      )
+      setPauseBatchFailures(d.failed || [])
+      await loadData()
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : "Failed to resume subscriptions")
+    } finally {
+      setRunningResumeBatch(false)
+    }
+  }
+
   return (
     <div style={{ display: "grid", gap: "24px" }}>
       <section
@@ -955,6 +1062,143 @@ export default function AdminSubscriptionsPage() {
             {actionMessage}
           </div>
         ) : null}
+      </section>
+
+      {/* SEBI RA Pause & Relaunch Control Panel */}
+      <section
+        style={{
+          padding: "22px 24px",
+          borderRadius: "20px",
+          border: pauseOverview?.pauseState.isPaused
+            ? "1px solid rgba(245, 158, 11, 0.45)"
+            : "1px solid rgba(255,255,255,0.08)",
+          background: pauseOverview?.pauseState.isPaused
+            ? "rgba(245, 158, 11, 0.06)"
+            : "rgba(255,255,255,0.02)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+          <div style={{ maxWidth: "680px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
+              <h2 style={{ fontSize: "18px", fontWeight: 700, margin: 0 }}>
+                SEBI RA Pause &amp; Relaunch Control
+              </h2>
+              <span
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: "999px",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  background: pauseOverview?.pauseState.isPaused
+                    ? "rgba(245, 158, 11, 0.2)"
+                    : "rgba(16, 185, 129, 0.15)",
+                  color: pauseOverview?.pauseState.isPaused ? "#fcd34d" : "#6ee7b7",
+                }}
+              >
+                {pauseOverview?.pauseState.isPaused ? "PAUSED MODE ACTIVE" : "LIVE MODE"}
+              </span>
+            </div>
+            <p style={{ color: "var(--text-secondary)", fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
+              {pauseOverview?.pauseState.isPaused
+                ? "Subscriptions and member-only content are hidden from non-subscribers. Existing members retain full access and Razorpay autopay mandates remain paused until relaunch."
+                : "Pauses all active Razorpay autopay subscriptions without cancelling mandates, preserves existing members' access, and hides all subscription content from non-subscribers."}
+            </p>
+            {pauseOverview && (
+              <div style={{ display: "flex", gap: "14px", flexWrap: "wrap", marginTop: "12px", fontSize: "12px", color: "#cbd5e1" }}>
+                <span>Active Razorpay: <strong>{pauseOverview.counts.activeRazorpay}</strong></span>
+                <span>Admin-Paused: <strong>{pauseOverview.counts.pausedByAdmin}</strong></span>
+                <span>Manual Grants: <strong>{pauseOverview.counts.manualActive}</strong></span>
+                <span>Authenticated (Skipped): <strong>{pauseOverview.counts.authenticatedRazorpay}</strong></span>
+                <span>Cancel Requested: <strong>{pauseOverview.counts.cancelRequested}</strong></span>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            {!pauseOverview?.pauseState.isPaused ? (
+              <button
+                type="button"
+                onClick={handlePauseAllSubscriptions}
+                disabled={runningPauseBatch || loading}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(245, 158, 11, 0.5)",
+                  background: "rgba(245, 158, 11, 0.16)",
+                  color: "#fcd34d",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  cursor: runningPauseBatch ? "wait" : "pointer",
+                  opacity: runningPauseBatch ? 0.7 : 1,
+                }}
+              >
+                {runningPauseBatch ? "Pausing Subscriptions..." : "⏸ Pause Subscriptions & Hide Site UI"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleResumeAllSubscriptions}
+                disabled={runningResumeBatch || loading}
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(16, 185, 129, 0.5)",
+                  background: "rgba(16, 185, 129, 0.18)",
+                  color: "#6ee7b7",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  cursor: runningResumeBatch ? "wait" : "pointer",
+                  opacity: runningResumeBatch ? 0.7 : 1,
+                }}
+              >
+                {runningResumeBatch ? "Relaunching..." : "▶ Relaunch & Resume All Autopays"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {pauseBatchReport && (
+          <div
+            style={{
+              marginTop: "14px",
+              padding: "10px 14px",
+              borderRadius: "8px",
+              background: "rgba(16,185,129,0.12)",
+              border: "1px solid rgba(16,185,129,0.3)",
+              color: "#6ee7b7",
+              fontSize: "13px",
+            }}
+          >
+            {pauseBatchReport}
+          </div>
+        )}
+
+        {pauseBatchFailures.length > 0 && (
+          <div
+            style={{
+              marginTop: "10px",
+              padding: "12px 14px",
+              borderRadius: "8px",
+              background: "rgba(239,68,68,0.1)",
+              border: "1px solid rgba(239,68,68,0.3)",
+              color: "#fca5a5",
+              fontSize: "12px",
+            }}
+          >
+            <div style={{ fontWeight: 700, marginBottom: "6px" }}>
+              Attention Needed ({pauseBatchFailures.length} subscription{pauseBatchFailures.length === 1 ? "" : "s"}):
+            </div>
+            <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "4px" }}>
+              {pauseBatchFailures.map((f) => (
+                <li key={f.id}>
+                  <strong>{f.email || f.id}</strong> ({f.razorpaySubscriptionId || "no-id"}): {f.error}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section

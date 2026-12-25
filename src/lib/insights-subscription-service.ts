@@ -14,6 +14,12 @@ import {
   removeSubscriberFromBrevoActiveList,
 } from "@/lib/brevo-crm-service"
 import {
+  type SubscriptionPauseState,
+  getSubscriptionPauseState,
+  isSubscriptionsPaused,
+  setSubscriptionPauseMode,
+} from "@/lib/subscription-pause-config"
+import {
   type InsightsPlanCatalogEntry,
   type InsightsPlanSlug,
   getInsightsSubscriptionKeyId,
@@ -114,6 +120,7 @@ export interface InsightsMembershipSummary {
   isPendingGrace?: boolean
   graceEndAt?: Date | null
   renewalUrl?: string | null
+  isAdminPaused?: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -604,12 +611,23 @@ function getEffectiveEndAt(subscription: {
   return null
 }
 
-function membershipHasAccess(
-  subscription: Pick<SubscriptionWithLatestCharge, "status" | "currentStartAt" | "currentEndAt" | "planKey" | "paidCount" | "charges"> & {
-    updatedAt?: Date | null
+function isAdminBatchPausedSub(notes: Prisma.JsonValue | null | undefined): boolean {
+  if (!notes || typeof notes !== "object" || Array.isArray(notes)) {
+    return false
   }
+  return (notes as Record<string, unknown>).pausedByAdminBatch === true
+}
+
+function membershipHasAccess(
+  subscription: Pick<SubscriptionWithLatestCharge, "status" | "currentStartAt" | "currentEndAt" | "planKey" | "paidCount"> & {
+    updatedAt?: Date | null
+    notes?: Prisma.JsonValue | null
+    charges: Array<Pick<SubscriptionWithLatestCharge["charges"][number], "status" | "chargedAt" | "createdAt">>
+  },
+  pauseState?: SubscriptionPauseState
 ): boolean {
   const now = Date.now()
+  const isGlobalPause = Boolean(pauseState?.isPaused)
 
   // Fallback for new subscribers: if status is still CREATED but we have a CAPTURED charge, grant access.
   if (subscription.status === InsightsSubscriptionStatus.CREATED) {
@@ -619,6 +637,21 @@ function membershipHasAccess(
   // Grace period for renewals in PENDING status:
   if (subscription.status === InsightsSubscriptionStatus.PENDING) {
     return isPendingWithinGracePeriod(subscription, now)
+  }
+
+  // During global SEBI/admin pause, preserve access for members who had valid access when paused.
+  if (isGlobalPause) {
+    if (
+      subscription.status === InsightsSubscriptionStatus.ACTIVE ||
+      subscription.status === InsightsSubscriptionStatus.CANCEL_REQUESTED ||
+      subscription.status === InsightsSubscriptionStatus.AUTHENTICATED
+    ) {
+      return true
+    }
+
+    if (isAdminBatchPausedSub(subscription.notes)) {
+      return true
+    }
   }
 
   const entitled =
@@ -658,6 +691,12 @@ function membershipHasAccess(
     )
   }
 
+  if (isGlobalPause && subscription.status === InsightsSubscriptionStatus.PAUSED && pauseState?.pausedAt) {
+    if (effectiveEndAt.getTime() > pauseState.pausedAt.getTime()) {
+      return true
+    }
+  }
+
   return effectiveEndAt.getTime() > now
 }
 
@@ -685,7 +724,10 @@ function serializeCharge(
   }
 }
 
-function serializeMembership(subscription: SubscriptionWithLatestCharge): InsightsMembershipSummary {
+function serializeMembership(
+  subscription: SubscriptionWithLatestCharge,
+  pauseState?: SubscriptionPauseState
+): InsightsMembershipSummary {
   const planKey = planKeyToSlug(subscription.planKey)
   const currentEndAt = getEffectiveEndAt(subscription)
   const isPendingGrace = subscription.status === InsightsSubscriptionStatus.PENDING
@@ -707,7 +749,7 @@ function serializeMembership(subscription: SubscriptionWithLatestCharge): Insigh
     planLabel: getInsightsSubscriptionPlanDefinition(planKey).label,
     status: subscription.status,
     statusLabel: statusLabel(subscription.status),
-    hasAccess: membershipHasAccess(subscription),
+    hasAccess: membershipHasAccess(subscription, pauseState),
     cancelAtCycleEnd: subscription.cancelAtCycleEnd,
     currentStartAt: subscription.currentStartAt,
     currentEndAt,
@@ -719,6 +761,10 @@ function serializeMembership(subscription: SubscriptionWithLatestCharge): Insigh
     isPendingGrace,
     graceEndAt,
     renewalUrl,
+    isAdminPaused: Boolean(
+      pauseState?.isPaused &&
+        (subscription.status === InsightsSubscriptionStatus.PAUSED || isAdminBatchPausedSub(subscription.notes))
+    ),
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
   }
@@ -746,7 +792,8 @@ async function findCurrentMembershipRecord(userId: string): Promise<Subscription
   })
 
   if (openSubs.length > 0) {
-    const withAccess = openSubs.find((s) => membershipHasAccess(s))
+    const pauseState = await getSubscriptionPauseState()
+    const withAccess = openSubs.find((s) => membershipHasAccess(s, pauseState))
     if (withAccess) {
       return withAccess
     }
@@ -771,6 +818,9 @@ async function findCurrentMembershipRecord(userId: string): Promise<Subscription
 
 export async function autoExpirePastManualSubscriptions(userId?: string): Promise<number> {
   try {
+    if (await isSubscriptionsPaused()) {
+      return 0
+    }
     const now = new Date()
     const whereClause: Prisma.InsightsSubscriptionWhereInput = {
       status: InsightsSubscriptionStatus.ACTIVE,
@@ -1079,10 +1129,13 @@ async function runAutoSyncForUser(userId: string): Promise<boolean> {
 export async function getCurrentInsightsMembershipForUser(
   userId: string
 ): Promise<InsightsMembershipSummary | null> {
-  await autoSyncCreatedSubscriptionForUser(userId)
+  const [, pauseState] = await Promise.all([
+    autoSyncCreatedSubscriptionForUser(userId),
+    getSubscriptionPauseState(),
+  ])
   let subscription = await findCurrentMembershipRecord(userId)
 
-  if (!subscription || !membershipHasAccess(subscription)) {
+  if (!subscription || !membershipHasAccess(subscription, pauseState)) {
     // Check if user's email is registered as a secondary email under a primary user
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -1098,18 +1151,21 @@ export async function getCurrentInsightsMembershipForUser(
       if (secondaryRecord?.userId && secondaryRecord.userId !== userId) {
         await autoSyncCreatedSubscriptionForUser(secondaryRecord.userId)
         const primarySubscription = await findCurrentMembershipRecord(secondaryRecord.userId)
-        if (primarySubscription && membershipHasAccess(primarySubscription)) {
+        if (primarySubscription && membershipHasAccess(primarySubscription, pauseState)) {
           subscription = primarySubscription
         }
       }
     }
   }
 
-  return subscription ? serializeMembership(subscription) : null
+  return subscription ? serializeMembership(subscription, pauseState) : null
 }
 
 export async function userHasInsightsAccess(userId: string): Promise<boolean> {
-  await autoSyncCreatedSubscriptionForUser(userId)
+  const [, pauseState] = await Promise.all([
+    autoSyncCreatedSubscriptionForUser(userId),
+    getSubscriptionPauseState(),
+  ])
   const subscriptions = await prisma.insightsSubscription.findMany({
     where: {
       userId,
@@ -1132,6 +1188,7 @@ export async function userHasInsightsAccess(userId: string): Promise<boolean> {
       currentEndAt: true,
       updatedAt: true,
       paidCount: true,
+      notes: true,
       charges: {
         where: {
           status: InsightsSubscriptionChargeStatus.CAPTURED,
@@ -1153,50 +1210,9 @@ export async function userHasInsightsAccess(userId: string): Promise<boolean> {
   })
 
   if (subscriptions.length > 0) {
-    const now = Date.now()
-
     for (const subscription of subscriptions) {
-      if (subscription.status === InsightsSubscriptionStatus.CREATED) {
-        if (subscription.charges.length > 0) {
-          return true
-        }
-        continue
-      }
-
-      if (subscription.status === InsightsSubscriptionStatus.PENDING) {
-        if (isPendingWithinGracePeriod(subscription, now)) {
-          return true
-        }
-        continue
-      }
-
-      if (
-        subscription.status === InsightsSubscriptionStatus.ACTIVE ||
-        subscription.status === InsightsSubscriptionStatus.CANCEL_REQUESTED ||
-        subscription.status === InsightsSubscriptionStatus.AUTHENTICATED ||
-        subscription.status === InsightsSubscriptionStatus.CANCELLED ||
-        subscription.status === InsightsSubscriptionStatus.PAUSED
-      ) {
-        if (subscription.status === InsightsSubscriptionStatus.AUTHENTICATED) {
-          return true
-        }
-
-        const hasCapturedCharge =
-          subscription.charges.length > 0 || (subscription.paidCount ?? 0) > 0
-
-        if (
-          (subscription.status === InsightsSubscriptionStatus.CANCELLED ||
-            subscription.status === InsightsSubscriptionStatus.PAUSED) &&
-          !hasCapturedCharge
-        ) {
-          continue
-        }
-
-        const effectiveEndAt = getEffectiveEndAt(subscription)
-
-        if (!effectiveEndAt || effectiveEndAt.getTime() > now) {
-          return true
-        }
+      if (membershipHasAccess(subscription, pauseState)) {
+        return true
       }
     }
   }
@@ -1832,6 +1848,41 @@ async function applyProviderSubscriptionSnapshot(
     }
   }
 
+  const existingSubForNotes = await tx.insightsSubscription.findUnique({
+    where: { id: subscription.id },
+    select: { notes: true },
+  })
+  const existingNotesObj =
+    existingSubForNotes?.notes &&
+    typeof existingSubForNotes.notes === "object" &&
+    !Array.isArray(existingSubForNotes.notes)
+      ? (existingSubForNotes.notes as Record<string, unknown>)
+      : {}
+  const providerNotesObj =
+    providerEntity.notes &&
+    typeof providerEntity.notes === "object" &&
+    !Array.isArray(providerEntity.notes)
+      ? (providerEntity.notes as Record<string, unknown>)
+      : {}
+
+  const preservedAdminKeys: Record<string, unknown> = {}
+  for (const k of [
+    "pausedByAdminBatch",
+    "adminBatchPausedAt",
+    "adminBatchResumedAt",
+    "prePauseStatus",
+    "prePauseEndAt",
+  ]) {
+    if (existingNotesObj[k] !== undefined) {
+      preservedAdminKeys[k] = existingNotesObj[k]
+    }
+  }
+
+  const mergedNotes =
+    Object.keys(providerNotesObj).length > 0 || Object.keys(preservedAdminKeys).length > 0
+      ? ({ ...providerNotesObj, ...preservedAdminKeys } as Prisma.InputJsonValue)
+      : Prisma.JsonNull
+
   await tx.insightsSubscription.update({
     where: { id: subscription.id },
     data: {
@@ -1862,7 +1913,7 @@ async function applyProviderSubscriptionSnapshot(
       remainingCount: providerEntity.remainingCount,
       source: providerEntity.source ?? undefined,
       shortUrl: providerEntity.shortUrl ?? undefined,
-      notes: providerEntity.notes ?? Prisma.JsonNull,
+      notes: mergedNotes,
       lastWebhookAt: new Date(),
     },
   })
@@ -1905,6 +1956,13 @@ export async function createInsightsSubscription(params: {
   couponCode?: string | null
 }): Promise<CreateInsightsSubscriptionResult> {
   ensureCheckoutConfigured()
+  if (await isSubscriptionsPaused()) {
+    throw new InsightsSubscriptionApiError(
+      503,
+      "SUBSCRIPTIONS_PAUSED",
+      "New subscriptions are temporarily paused."
+    )
+  }
   // A new checkout means the next page view must run the full sync again.
   invalidateAutoSyncMemo(params.userId)
 
@@ -4200,6 +4258,470 @@ export async function backfillSubscriberPhoneNumbers(): Promise<BackfillSubscrib
     fetchedFromRazorpay,
     totalUpdated,
     stillMissingPhone,
+  }
+}
+
+function isManualSubscriptionRecord(sub: {
+  source: string | null
+  razorpayPlanId: string
+  razorpaySubscriptionId: string | null
+}): boolean {
+  return (
+    sub.source === "manual_neft" ||
+    sub.razorpayPlanId === "MANUAL_GRANT" ||
+    !sub.razorpaySubscriptionId
+  )
+}
+
+function mergeSubscriptionNotes(
+  existing: Prisma.JsonValue | null | undefined,
+  patch: Record<string, unknown>
+): Prisma.InputJsonValue {
+  const base =
+    existing && typeof existing === "object" && !Array.isArray(existing)
+      ? { ...(existing as Record<string, unknown>) }
+      : {}
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) {
+      delete base[k]
+    } else {
+      base[k] = v
+    }
+  }
+  return base as Prisma.InputJsonValue
+}
+
+export interface AdminPauseOverview {
+  pauseState: {
+    isPaused: boolean
+    pausedAt: string | null
+    resumedAt: string | null
+  }
+  counts: {
+    activeRazorpay: number
+    authenticatedRazorpay: number
+    cancelRequested: number
+    pausedByAdmin: number
+    pausedOther: number
+    manualActive: number
+  }
+}
+
+export async function getAdminSubscriptionPauseOverview(): Promise<AdminPauseOverview> {
+  const [pauseState, subs] = await Promise.all([
+    getSubscriptionPauseState(),
+    prisma.insightsSubscription.findMany({
+      where: {
+        status: {
+          in: [
+            InsightsSubscriptionStatus.ACTIVE,
+            InsightsSubscriptionStatus.AUTHENTICATED,
+            InsightsSubscriptionStatus.CANCEL_REQUESTED,
+            InsightsSubscriptionStatus.PAUSED,
+          ],
+        },
+      },
+      select: {
+        id: true,
+        status: true,
+        source: true,
+        razorpayPlanId: true,
+        razorpaySubscriptionId: true,
+        notes: true,
+      },
+    }),
+  ])
+
+  let activeRazorpay = 0
+  let authenticatedRazorpay = 0
+  let cancelRequested = 0
+  let pausedByAdmin = 0
+  let pausedOther = 0
+  let manualActive = 0
+
+  for (const sub of subs) {
+    const isManual = isManualSubscriptionRecord(sub)
+    if (sub.status === InsightsSubscriptionStatus.ACTIVE) {
+      if (isManual) {
+        manualActive++
+      } else {
+        activeRazorpay++
+      }
+    } else if (sub.status === InsightsSubscriptionStatus.AUTHENTICATED) {
+      authenticatedRazorpay++
+    } else if (sub.status === InsightsSubscriptionStatus.CANCEL_REQUESTED) {
+      cancelRequested++
+    } else if (sub.status === InsightsSubscriptionStatus.PAUSED) {
+      if (isAdminBatchPausedSub(sub.notes)) {
+        pausedByAdmin++
+      } else {
+        pausedOther++
+      }
+    }
+  }
+
+  return {
+    pauseState: {
+      isPaused: pauseState.isPaused,
+      pausedAt: pauseState.pausedAt ? pauseState.pausedAt.toISOString() : null,
+      resumedAt: pauseState.resumedAt ? pauseState.resumedAt.toISOString() : null,
+    },
+    counts: {
+      activeRazorpay,
+      authenticatedRazorpay,
+      cancelRequested,
+      pausedByAdmin,
+      pausedOther,
+      manualActive,
+    },
+  }
+}
+
+export interface AdminBatchPauseResult {
+  pauseState: {
+    isPaused: boolean
+    pausedAt: string | null
+    resumedAt: string | null
+  }
+  pausedRazorpay: number
+  alreadyPaused: number
+  preservedManual: number
+  skippedAuthenticated: number
+  skippedCancelRequested: number
+  failed: Array<{
+    id: string
+    email: string | null
+    razorpaySubscriptionId: string | null
+    error: string
+  }>
+}
+
+/**
+ * Enables global SEBI/admin pause mode and pauses all ACTIVE Razorpay subscriptions
+ * via Razorpay's native pause API so autopay mandates are preserved for future relaunch.
+ */
+export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseResult> {
+  const now = new Date()
+  const updatedPauseState = await setSubscriptionPauseMode(true, now)
+  const client = getRazorpayClientOrThrow()
+
+  const candidates = await prisma.insightsSubscription.findMany({
+    where: {
+      status: {
+        in: [
+          InsightsSubscriptionStatus.ACTIVE,
+          InsightsSubscriptionStatus.AUTHENTICATED,
+          InsightsSubscriptionStatus.CANCEL_REQUESTED,
+          InsightsSubscriptionStatus.PAUSED,
+        ],
+      },
+    },
+    include: {
+      user: {
+        select: { email: true },
+      },
+    },
+  })
+
+  let pausedRazorpay = 0
+  let alreadyPaused = 0
+  let preservedManual = 0
+  let skippedAuthenticated = 0
+  let skippedCancelRequested = 0
+  const failed: AdminBatchPauseResult["failed"] = []
+
+  for (const sub of candidates) {
+    if (sub.status === InsightsSubscriptionStatus.AUTHENTICATED) {
+      skippedAuthenticated++
+      continue
+    }
+
+    if (sub.status === InsightsSubscriptionStatus.CANCEL_REQUESTED) {
+      skippedCancelRequested++
+      continue
+    }
+
+    if (sub.status === InsightsSubscriptionStatus.PAUSED) {
+      alreadyPaused++
+      continue
+    }
+
+    if (isManualSubscriptionRecord(sub)) {
+      await prisma.insightsSubscription.update({
+        where: { id: sub.id },
+        data: {
+          notes: mergeSubscriptionNotes(sub.notes, {
+            pausedByAdminBatch: true,
+            adminBatchPausedAt: now.toISOString(),
+            prePauseStatus: sub.status,
+            prePauseEndAt: sub.currentEndAt ? sub.currentEndAt.toISOString() : null,
+          }),
+        },
+      })
+      await prisma.insightsSubscriptionAuditLog.create({
+        data: {
+          subscriptionId: sub.id,
+          action: "ADMIN_BATCH_PAUSE_MANUAL",
+          metadata: { pausedAt: now.toISOString() },
+        },
+      })
+      preservedManual++
+      continue
+    }
+
+    const rzpSubId = sub.razorpaySubscriptionId!
+    try {
+      // Verify live Razorpay state first: pausing an 'authenticated' sub on Razorpay cancels it!
+      const liveSub = await client.subscriptions.fetch(rzpSubId)
+      const liveStatus = (liveSub as unknown as { status?: string })?.status?.toLowerCase()
+
+      if (liveStatus === "paused") {
+        await prisma.insightsSubscription.update({
+          where: { id: sub.id },
+          data: {
+            status: InsightsSubscriptionStatus.PAUSED,
+            notes: mergeSubscriptionNotes(sub.notes, {
+              pausedByAdminBatch: true,
+              adminBatchPausedAt: now.toISOString(),
+              prePauseStatus: sub.status,
+              prePauseEndAt: sub.currentEndAt ? sub.currentEndAt.toISOString() : null,
+            }),
+          },
+        })
+        alreadyPaused++
+        continue
+      }
+
+      if (liveStatus !== "active") {
+        if (liveStatus === "authenticated") {
+          skippedAuthenticated++
+        } else {
+          failed.push({
+            id: sub.id,
+            email: sub.user.email,
+            razorpaySubscriptionId: rzpSubId,
+            error: `Skipped: Razorpay status is "${liveStatus ?? "unknown"}" (only active subscriptions can be paused)`,
+          })
+        }
+        continue
+      }
+
+      await client.subscriptions.pause(rzpSubId, { pause_at: "now" })
+
+      await prisma.insightsSubscription.update({
+        where: { id: sub.id },
+        data: {
+          status: InsightsSubscriptionStatus.PAUSED,
+          notes: mergeSubscriptionNotes(sub.notes, {
+            pausedByAdminBatch: true,
+            adminBatchPausedAt: now.toISOString(),
+            prePauseStatus: sub.status,
+            prePauseEndAt: sub.currentEndAt ? sub.currentEndAt.toISOString() : null,
+          }),
+        },
+      })
+
+      await prisma.insightsSubscriptionAuditLog.create({
+        data: {
+          subscriptionId: sub.id,
+          action: "ADMIN_BATCH_PAUSE",
+          metadata: {
+            razorpaySubscriptionId: rzpSubId,
+            pausedAt: now.toISOString(),
+          },
+        },
+      })
+
+      pausedRazorpay++
+    } catch (err) {
+      const msg =
+        (err as { error?: { description?: string }; message?: string })?.error?.description ||
+        (err instanceof Error ? err.message : "Razorpay pause failed")
+      failed.push({
+        id: sub.id,
+        email: sub.user.email,
+        razorpaySubscriptionId: rzpSubId,
+        error: msg,
+      })
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+
+  return {
+    pauseState: {
+      isPaused: updatedPauseState.isPaused,
+      pausedAt: updatedPauseState.pausedAt ? updatedPauseState.pausedAt.toISOString() : null,
+      resumedAt: updatedPauseState.resumedAt ? updatedPauseState.resumedAt.toISOString() : null,
+    },
+    pausedRazorpay,
+    alreadyPaused,
+    preservedManual,
+    skippedAuthenticated,
+    skippedCancelRequested,
+    failed,
+  }
+}
+
+export interface AdminBatchResumeResult {
+  pauseState: {
+    isPaused: boolean
+    pausedAt: string | null
+    resumedAt: string | null
+  }
+  resumedRazorpay: number
+  extendedManual: number
+  failed: Array<{
+    id: string
+    email: string | null
+    razorpaySubscriptionId: string | null
+    error: string
+  }>
+}
+
+/**
+ * Resumes all admin-paused Razorpay subscriptions via Razorpay's resume API,
+ * extends manual grants by the pause duration, and turns off global pause mode.
+ */
+export async function resumeAllSubscriptionsForAdmin(params?: {
+  extendManualGrants?: boolean
+}): Promise<AdminBatchResumeResult> {
+  const now = new Date()
+  const extendManualGrants = params?.extendManualGrants !== false
+  const client = getRazorpayClientOrThrow()
+
+  const candidates = await prisma.insightsSubscription.findMany({
+    where: {
+      status: {
+        in: [InsightsSubscriptionStatus.PAUSED, InsightsSubscriptionStatus.ACTIVE],
+      },
+    },
+    include: {
+      user: {
+        select: { email: true },
+      },
+    },
+  })
+
+  let resumedRazorpay = 0
+  let extendedManual = 0
+  const failed: AdminBatchResumeResult["failed"] = []
+
+  for (const sub of candidates) {
+    if (!isAdminBatchPausedSub(sub.notes)) {
+      continue
+    }
+
+    const notesObj =
+      sub.notes && typeof sub.notes === "object" && !Array.isArray(sub.notes)
+        ? (sub.notes as Record<string, unknown>)
+        : {}
+
+    if (isManualSubscriptionRecord(sub)) {
+      const pausedAtStr = typeof notesObj.adminBatchPausedAt === "string" ? notesObj.adminBatchPausedAt : null
+      const pausedAtDate = pausedAtStr ? new Date(pausedAtStr) : null
+      const pauseDurationMs =
+        pausedAtDate && !Number.isNaN(pausedAtDate.getTime())
+          ? Math.max(0, now.getTime() - pausedAtDate.getTime())
+          : 0
+
+      let newEndAt = sub.currentEndAt
+      if (extendManualGrants && pauseDurationMs > 0) {
+        const baseEnd = sub.currentEndAt ?? pausedAtDate ?? now
+        newEndAt = new Date(baseEnd.getTime() + pauseDurationMs)
+      }
+
+      await prisma.insightsSubscription.update({
+        where: { id: sub.id },
+        data: {
+          currentEndAt: newEndAt,
+          notes: mergeSubscriptionNotes(sub.notes, {
+            pausedByAdminBatch: undefined,
+            adminBatchResumedAt: now.toISOString(),
+          }),
+        },
+      })
+
+      await prisma.insightsSubscriptionAuditLog.create({
+        data: {
+          subscriptionId: sub.id,
+          action: "ADMIN_BATCH_RESUME_MANUAL",
+          metadata: {
+            resumedAt: now.toISOString(),
+            extendedTo: newEndAt ? newEndAt.toISOString() : null,
+          },
+        },
+      })
+
+      extendedManual++
+      continue
+    }
+
+    if (sub.status !== InsightsSubscriptionStatus.PAUSED || !sub.razorpaySubscriptionId) {
+      continue
+    }
+
+    const rzpSubId = sub.razorpaySubscriptionId
+    try {
+      const resumedEntity = await client.subscriptions.resume(rzpSubId, { resume_at: "now" })
+      const normalized = normalizeProviderSubscriptionEntity(resumedEntity)
+
+      await prisma.insightsSubscription.update({
+        where: { id: sub.id },
+        data: {
+          status: InsightsSubscriptionStatus.ACTIVE,
+          currentStartAt: normalized.currentStartAt ?? sub.currentStartAt,
+          currentEndAt: normalized.currentEndAt ?? sub.currentEndAt,
+          chargeAt: normalized.chargeAt ?? sub.chargeAt,
+          notes: mergeSubscriptionNotes(sub.notes, {
+            pausedByAdminBatch: undefined,
+            adminBatchResumedAt: now.toISOString(),
+          }),
+        },
+      })
+
+      await prisma.insightsSubscriptionAuditLog.create({
+        data: {
+          subscriptionId: sub.id,
+          action: "ADMIN_BATCH_RESUME",
+          metadata: {
+            razorpaySubscriptionId: rzpSubId,
+            resumedAt: now.toISOString(),
+            nextChargeAt: normalized.chargeAt ? normalized.chargeAt.toISOString() : null,
+          },
+        },
+      })
+
+      resumedRazorpay++
+    } catch (err) {
+      const rawMsg =
+        (err as { error?: { description?: string }; message?: string })?.error?.description ||
+        (err instanceof Error ? err.message : "Razorpay resume failed")
+      const isUpiCustomerPaused = rawMsg.toLowerCase().includes("customer") || rawMsg.toLowerCase().includes("upi")
+      failed.push({
+        id: sub.id,
+        email: sub.user.email,
+        razorpaySubscriptionId: rzpSubId,
+        error: isUpiCustomerPaused
+          ? `${rawMsg} (Note: If customer paused UPI Autopay in their UPI app, only they can resume it or re-subscribe.)`
+          : rawMsg,
+      })
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+
+  const updatedPauseState = await setSubscriptionPauseMode(false, now)
+
+  return {
+    pauseState: {
+      isPaused: updatedPauseState.isPaused,
+      pausedAt: updatedPauseState.pausedAt ? updatedPauseState.pausedAt.toISOString() : null,
+      resumedAt: updatedPauseState.resumedAt ? updatedPauseState.resumedAt.toISOString() : null,
+    },
+    resumedRazorpay,
+    extendedManual,
+    failed,
   }
 }
 

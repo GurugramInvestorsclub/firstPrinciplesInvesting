@@ -6,6 +6,7 @@ import { Post, Event, Super30Program } from "@/lib/types"
 import { RichText } from "@/components/sanity/RichText"
 import { auth } from "@/auth"
 import { getInsightsSubscriptionUiState, userHasInsightsAccess } from "@/lib/insights-subscription-service"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
 import { InsightsSubscriptionCheckout } from "@/components/insights/InsightsSubscriptionCheckout"
 import { CommentsSection, CommentType } from "@/components/insights/CommentsSection"
 import { getComments } from "@/app/actions/comments"
@@ -85,7 +86,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
 
     // Everything that decides what the reader may see is awaited here, before any content is rendered.
     const super30Enabled = isSuper30Enabled()
-    const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus, paragraphSpacingPx] = await Promise.all([
+    const [post, session, hasSubscriptionAccess, upcomingEvents, super30Programs, isAdmin, publicGateStatus, paragraphSpacingPx, subscriptionsPaused] = await Promise.all([
         client.fetch<Post | null>(singlePostQuery, { slug }, { next: { revalidate: 60 } }),
         sessionPromise,
         accessPromise,
@@ -96,6 +97,7 @@ export default async function InsightPage({ params, searchParams }: Props) {
         isAdminAuthenticated(),
         getPublicLeadGateStatus(slug),
         getArticleParagraphSpacingPx(),
+        isSubscriptionsPaused(),
     ])
 
     if (!post) {
@@ -136,6 +138,10 @@ export default async function InsightPage({ params, searchParams }: Props) {
     const giftCheckUserId = isSubscriberOnly && hasSubscriptionAccess ? session?.user?.id : undefined
 
     const shouldLockContent = isSubscriberOnly && !hasSubscriptionAccess && !hasGiftAccess && !hasPublicLeadAccess
+
+    if (subscriptionsPaused && shouldLockContent && !isAdmin) {
+        notFound()
+    }
     const previewBody = getPreviewBlocks(post)
     const callbackUrl = `/insights/${slug}`
 

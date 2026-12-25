@@ -10,8 +10,10 @@ import { DiscussionListItem, ForumTopicData } from "@/components/forum/Discussio
 import { NewDiscussionModal } from "@/components/forum/NewDiscussionModal"
 import { ForumEmptyState } from "@/components/forum/ForumEmptyState"
 import { ForumSkeleton } from "@/components/forum/ForumSkeleton"
+import { useSubscriptionsPaused } from "@/app/providers"
 
 export default function SubscribersForumPage() {
+  const subscriptionsPaused = useSubscriptionsPaused()
   const [topics, setTopics] = useState<ForumTopicData[]>([])
   const [authorized, setAuthorized] = useState<boolean | null>(null)
   const [requiresAuth, setRequiresAuth] = useState(false)
@@ -68,7 +70,43 @@ export default function SubscribersForumPage() {
       {loading && <ForumSkeleton />}
 
       {/* Paywall / Authorization Gate */}
-      {!loading && authorized === false && (
+      {!loading && authorized === false && subscriptionsPaused && (
+        <div
+          style={{
+            background: "var(--forum-surface)",
+            border: "1px solid var(--forum-accent-border)",
+            borderRadius: "14px",
+            padding: "48px 32px",
+            textAlign: "center",
+            boxShadow: "var(--forum-shadow)",
+          }}
+        >
+          <h2 style={{ fontSize: "20px", fontWeight: 700, color: "var(--forum-text)", margin: "0 0 10px 0" }}>
+            Forum Not Available
+          </h2>
+          <p style={{ color: "var(--forum-text-muted)", fontSize: "14px", marginBottom: "20px" }}>
+            This section is currently restricted to existing members.
+          </p>
+          <Link
+            href="/forum"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              padding: "10px 18px",
+              borderRadius: "8px",
+              background: "var(--forum-accent-btn)",
+              color: "#000000",
+              fontWeight: 700,
+              fontSize: "13.5px",
+              textDecoration: "none",
+            }}
+          >
+            Back to Forums
+          </Link>
+        </div>
+      )}
+
+      {!loading && authorized === false && !subscriptionsPaused && (
         <div
           style={{
             background: "var(--forum-surface)",
