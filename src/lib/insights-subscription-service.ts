@@ -4400,6 +4400,21 @@ export interface AdminBatchPauseResult {
  * Enables global SEBI/admin pause mode and pauses all ACTIVE Razorpay subscriptions
  * via Razorpay's native pause API so autopay mandates are preserved for future relaunch.
  */
+async function runInBatches<T>(
+  items: T[],
+  batchSize: number,
+  worker: (item: T) => Promise<void>,
+  delayBetweenBatchesMs = 100
+): Promise<void> {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const chunk = items.slice(i, i + batchSize)
+    await Promise.all(chunk.map((item) => worker(item)))
+    if (delayBetweenBatchesMs > 0 && i + batchSize < items.length) {
+      await new Promise((resolve) => setTimeout(resolve, delayBetweenBatchesMs))
+    }
+  }
+}
+
 export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseResult> {
   const now = new Date()
   const updatedPauseState = await setSubscriptionPauseMode(true, now)
@@ -4430,20 +4445,20 @@ export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseRe
   let skippedCancelRequested = 0
   const failed: AdminBatchPauseResult["failed"] = []
 
-  for (const sub of candidates) {
+  await runInBatches(candidates, 10, async (sub) => {
     if (sub.status === InsightsSubscriptionStatus.AUTHENTICATED) {
       skippedAuthenticated++
-      continue
+      return
     }
 
     if (sub.status === InsightsSubscriptionStatus.CANCEL_REQUESTED) {
       skippedCancelRequested++
-      continue
+      return
     }
 
     if (sub.status === InsightsSubscriptionStatus.PAUSED) {
       alreadyPaused++
-      continue
+      return
     }
 
     if (isManualSubscriptionRecord(sub)) {
@@ -4466,7 +4481,7 @@ export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseRe
         },
       })
       preservedManual++
-      continue
+      return
     }
 
     const rzpSubId = sub.razorpaySubscriptionId!
@@ -4489,7 +4504,7 @@ export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseRe
           },
         })
         alreadyPaused++
-        continue
+        return
       }
 
       if (liveStatus !== "active") {
@@ -4503,7 +4518,7 @@ export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseRe
             error: `Skipped: Razorpay status is "${liveStatus ?? "unknown"}" (only active subscriptions can be paused)`,
           })
         }
-        continue
+        return
       }
 
       await client.subscriptions.pause(rzpSubId, { pause_at: "now" })
@@ -4544,9 +4559,7 @@ export async function pauseAllSubscriptionsForAdmin(): Promise<AdminBatchPauseRe
         error: msg,
       })
     }
-
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  })
 
   return {
     pauseState: {
@@ -4607,9 +4620,9 @@ export async function resumeAllSubscriptionsForAdmin(params?: {
   let extendedManual = 0
   const failed: AdminBatchResumeResult["failed"] = []
 
-  for (const sub of candidates) {
+  await runInBatches(candidates, 10, async (sub) => {
     if (!isAdminBatchPausedSub(sub.notes)) {
-      continue
+      return
     }
 
     const notesObj =
@@ -4654,11 +4667,11 @@ export async function resumeAllSubscriptionsForAdmin(params?: {
       })
 
       extendedManual++
-      continue
+      return
     }
 
     if (sub.status !== InsightsSubscriptionStatus.PAUSED || !sub.razorpaySubscriptionId) {
-      continue
+      return
     }
 
     const rzpSubId = sub.razorpaySubscriptionId
@@ -4707,9 +4720,7 @@ export async function resumeAllSubscriptionsForAdmin(params?: {
           : rawMsg,
       })
     }
-
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  })
 
   const updatedPauseState = await setSubscriptionPauseMode(false, now)
 

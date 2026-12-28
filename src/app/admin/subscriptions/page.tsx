@@ -832,9 +832,15 @@ export default function AdminSubscriptionsPage() {
 
     try {
       const response = await fetch("/api/admin/subscriptions/pause-all", { method: "POST" })
-      const payload = await response.json()
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.message || payload.error || "Failed to pause subscriptions")
+      const rawText = await response.text()
+      let payload: any = null
+      try {
+        payload = rawText ? JSON.parse(rawText) : null
+      } catch {
+        throw new Error(`Server error (${response.status}): ${rawText.slice(0, 140) || "Invalid JSON response"}`)
+      }
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || payload?.error || `Failed to pause subscriptions (${response.status})`)
       }
 
       const d = payload.data
@@ -873,9 +879,15 @@ export default function AdminSubscriptionsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ extendManualGrants: true }),
       })
-      const payload = await response.json()
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.message || payload.error || "Failed to resume subscriptions")
+      const rawText = await response.text()
+      let payload: any = null
+      try {
+        payload = rawText ? JSON.parse(rawText) : null
+      } catch {
+        throw new Error(`Server error (${response.status}): ${rawText.slice(0, 140) || "Invalid JSON response"}`)
+      }
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || payload?.error || `Failed to resume subscriptions (${response.status})`)
       }
 
       const d = payload.data
@@ -1137,24 +1149,48 @@ export default function AdminSubscriptionsPage() {
                 {runningPauseBatch ? "Pausing Subscriptions..." : "⏸ Pause Subscriptions & Hide Site UI"}
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={handleResumeAllSubscriptions}
-                disabled={runningResumeBatch || loading}
-                style={{
-                  padding: "10px 18px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(16, 185, 129, 0.5)",
-                  background: "rgba(16, 185, 129, 0.18)",
-                  color: "#6ee7b7",
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  cursor: runningResumeBatch ? "wait" : "pointer",
-                  opacity: runningResumeBatch ? 0.7 : 1,
-                }}
-              >
+              <>
+                {pauseOverview.counts.activeRazorpay > 0 && (
+                  <button
+                    type="button"
+                    onClick={handlePauseAllSubscriptions}
+                    disabled={runningPauseBatch || runningResumeBatch || loading}
+                    style={{
+                      padding: "10px 18px",
+                      borderRadius: "10px",
+                      border: "1px solid rgba(245, 158, 11, 0.5)",
+                      background: "rgba(245, 158, 11, 0.16)",
+                      color: "#fcd34d",
+                      fontWeight: 700,
+                      fontSize: "13px",
+                      cursor: runningPauseBatch ? "wait" : "pointer",
+                      opacity: runningPauseBatch ? 0.7 : 1,
+                    }}
+                  >
+                    {runningPauseBatch
+                      ? "Pausing Remaining..."
+                      : `⏸ Pause Remaining Active (${pauseOverview.counts.activeRazorpay})`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResumeAllSubscriptions}
+                  disabled={runningResumeBatch || runningPauseBatch || loading}
+                  style={{
+                    padding: "10px 18px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(16, 185, 129, 0.5)",
+                    background: "rgba(16, 185, 129, 0.18)",
+                    color: "#6ee7b7",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    cursor: runningResumeBatch ? "wait" : "pointer",
+                    opacity: runningResumeBatch ? 0.7 : 1,
+                  }}
+                >
                 {runningResumeBatch ? "Relaunching..." : "▶ Relaunch & Resume All Autopays"}
               </button>
+              </>
             )}
           </div>
         </div>
