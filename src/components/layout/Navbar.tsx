@@ -45,7 +45,7 @@ export function Navbar() {
     const navLinks = [
         { href: "/insights", label: "Insights" },
         ...(showMembersNav ? [{ href: "/insights/members-only", label: "Members" }] : []),
-        { href: "/events", label: "Events" },
+        ...(showMembersNav ? [{ href: "/events", label: "Events" }] : []),
         ...(super30Enabled ? [{ href: "/super30", label: "Super 30" }] : []),
         { href: "/ask", label: "Ask" },
         { href: "/about", label: "About" },

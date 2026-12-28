@@ -122,7 +122,7 @@ export function ResearchDesk({
         { id: "home", label: "Home", icon: Home },
         ...(!hideSubscriberTabs ? [{ id: "members-only", label: "Members Only", icon: Star }] : []),
         { id: "demergers", label: "Demerger Tracker", icon: GitFork },
-        { id: "events", label: "Events", icon: Calendar },
+        ...(!hideSubscriberTabs ? [{ id: "events", label: "Events", icon: Calendar }] : []),
         ...(!hideSubscriberTabs ? [{ id: "forum", label: "Forum", icon: MessageSquare }] : []),
         { id: "industry-research", label: "Industry Research", icon: Layers, isComingSoon: true },
         { id: "free-research", label: "Free Research", icon: BookOpen }
@@ -322,7 +322,7 @@ export function ResearchDesk({
                     )}
 
                     {activeTab === "home" && (
-                        <HomeView userName={userName} onNavigate={handleNavigate} posts={posts} upcomingEvents={upcomingEvents} ratingStatsMap={ratingStatsMap} />
+                        <HomeView userName={userName} onNavigate={handleNavigate} posts={posts} upcomingEvents={hideSubscriberTabs ? [] : upcomingEvents} ratingStatsMap={ratingStatsMap} />
                     )}
 
                     {(activeTab === "members-only" || activeTab === "free-research") && (
@@ -357,7 +357,7 @@ export function ResearchDesk({
                         )
                     )}
 
-                    {activeTab === "events" && (
+                    {activeTab === "events" && !hideSubscriberTabs && (
                         <EventsView upcomingEvents={upcomingEvents} pastEvents={pastEvents} hasSubscriptionAccess={hasSubscriptionAccess} onNavigate={handleNavigate} />
                     )}
 

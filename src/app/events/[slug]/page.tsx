@@ -3,7 +3,10 @@ import { Footer } from "@/components/layout/Footer"
 import { client } from "@/lib/sanity.client"
 import { singleEventQuery } from "@/lib/sanity.queries"
 import { Event } from "@/lib/types"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
+import { auth } from "@/auth"
+import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
 
 import { AmbientLighting } from "@/components/events/AmbientLighting"
 import { ScrollProgress } from "@/components/events/ScrollProgress"
@@ -38,6 +41,15 @@ interface Props {
 }
 
 export default async function EventPage({ params }: Props) {
+    const subscriptionsPaused = await isSubscriptionsPaused()
+    if (subscriptionsPaused) {
+        const session = await auth()
+        const hasAccess = session?.user?.id ? await userHasInsightsAccess(session.user.id) : false
+        if (!hasAccess) {
+            redirect("/insights")
+        }
+    }
+
     const { slug } = await params
     const event = await client.fetch<Event>(singleEventQuery, { slug }, { next: { revalidate: 60 } })
 

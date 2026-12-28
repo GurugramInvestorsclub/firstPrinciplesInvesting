@@ -17,6 +17,8 @@ import { Testimonial, Super30Program, Event } from "@/lib/types"
 import { getStartOfTodayKolkata } from "@/lib/utils"
 import { isSuper30Enabled } from "@/lib/super30-config"
 import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
+import { auth } from "@/auth"
+import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
 
 export const revalidate = 60 // revalidate every minute
 
@@ -34,6 +36,14 @@ export default async function Home() {
     isSubscriptionsPaused(),
   ])
 
+  let showEvents = !subscriptionsPaused
+  if (subscriptionsPaused) {
+    const session = await auth()
+    if (session?.user?.id) {
+      showEvents = await userHasInsightsAccess(session.user.id)
+    }
+  }
+
   const activeSuper30 = super30Enabled && super30Programs && super30Programs.length > 0 ? super30Programs[0] : undefined
 
   return (
@@ -45,11 +55,11 @@ export default async function Home() {
         <Manifesto />
         <Method />
         <ProofStats />
-        <ActiveWebinarSection event={activeWebinar ?? undefined} />
+        {showEvents && <ActiveWebinarSection event={activeWebinar ?? undefined} />}
         {super30Enabled && <ActiveSuper30Section program={activeSuper30} />}
         {!subscriptionsPaused && <MembershipPromoSection />}
         <Testimonials testimonials={testimonials} />
-        <UpcomingEvents events={events} />
+        {showEvents && <UpcomingEvents events={events} />}
         <RecentInsights posts={posts} />
       </main>
       <Footer />

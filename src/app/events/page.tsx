@@ -5,10 +5,23 @@ import { eventsQuery, pastEventsQuery } from "@/lib/sanity.queries"
 import { Event } from "@/lib/types"
 import { EventCarousel } from "@/components/events/EventCarousel"
 import { getStartOfTodayKolkata } from "@/lib/utils"
+import { isSubscriptionsPaused } from "@/lib/subscription-pause-config"
+import { auth } from "@/auth"
+import { userHasInsightsAccess } from "@/lib/insights-subscription-service"
+import { redirect } from "next/navigation"
 
 export const revalidate = 60
 
 export default async function EventsPage() {
+    const subscriptionsPaused = await isSubscriptionsPaused()
+    if (subscriptionsPaused) {
+        const session = await auth()
+        const hasAccess = session?.user?.id ? await userHasInsightsAccess(session.user.id) : false
+        if (!hasAccess) {
+            redirect("/insights")
+        }
+    }
+
     const startOfDay = getStartOfTodayKolkata().toISOString()
     const [upcomingEvents, pastEvents] = await Promise.all([
         client.fetch<Event[]>(eventsQuery, { startOfDay }, { next: { revalidate: 60 } }),

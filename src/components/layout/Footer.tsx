@@ -1,7 +1,12 @@
+"use client"
+
 import Link from "next/link"
 import Image from "next/image"
+import { useSubscriptionsPaused } from "@/app/providers"
 
 export function Footer() {
+    const subscriptionsPaused = useSubscriptionsPaused()
+
     return (
         <footer className="border-t border-gold bg-bg-deep text-sm">
             <div className="container max-w-5xl px-4 md:px-8 mx-auto py-16">
@@ -29,7 +34,9 @@ export function Footer() {
                         <h4 className="font-semibold text-text-primary">Platform</h4>
                         <ul className="space-y-2 text-text-secondary">
                             <li><Link href="/insights" className="hover:text-gold transition-colors">Insights</Link></li>
-                            <li><Link href="/events" className="hover:text-gold transition-colors">Events</Link></li>
+                            {!subscriptionsPaused && (
+                                <li><Link href="/events" className="hover:text-gold transition-colors">Events</Link></li>
+                            )}
                         </ul>
                     </div>
 
